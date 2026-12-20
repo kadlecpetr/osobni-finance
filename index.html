@@ -361,6 +361,13 @@ h3{font-size:13px;font-weight:600;margin:2px 0 8px}
 .ov tfoot td{font-weight:600;border-top:2px solid var(--line)}.ov tfoot .avg td{font-weight:400;color:var(--mut);border-top:0}
 .ov .neg,.tot .neg{color:var(--neg)}
 @media(max-width:700px){.tot{grid-template-columns:1fr 1fr}.ov td,.ov th{padding:8px 6px;font-size:12px}}
+.nw{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.nwh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.nwh span{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.nwh b{font-size:22px;font-weight:600}.nwh .neg{color:var(--neg)}
+.nw .nwi{width:100%;max-width:none}.nw td .nwi.r{text-align:right;max-width:160px}
+.nw .f .nwi{flex:1 1 140px}
+.nw td .nwi{border:1px solid transparent;background:transparent;font-size:12px;padding:4px 6px;border-radius:6px}.nw td .nwi:hover,.nw td .nwi:focus{border-color:var(--line);background:var(--card)}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -554,7 +561,7 @@ const q={};
 const pdata=p=>p===prof?{S,M}:store[p];
 function bodyOf(p,id){
  const D=pdata(p);if(!D)return null;
- if(id==='settings')return{cats:D.S.cats,rules:D.S.rules,open:D.S.open,pz:D.S.pz||null,sav:D.S.sav||[],svOff:!!D.S.svOff,v:1};
+ if(id==='settings')return{cats:D.S.cats,rules:D.S.rules,open:D.S.open,pz:D.S.pz||null,sav:D.S.sav||[],svOff:!!D.S.svOff,nw:D.S.nw||[],v:1};
  const k=id.slice(2);return D.M[k]&&D.M[k].length?{tx:D.M[k]}:null;
 }
 function saveLocal(){
@@ -909,15 +916,24 @@ P.rozpocty=()=>{
  }).join('');
  return`<p class="hint">Do políček napiš měsíční limit pro každou kategorii${nm>1?` – u celého období se násobí počtem měsíců (${nm})`:''}. Prázdné políčko = bez limitu.</p><div class="bars">${rows}</div><p class="stats"><span>Celkem utraceno <b>${esc(kc(ts))}</b></span>${tb?`<span>z rozpočtů <b>${esc(kc(tb))}</b></span><span class="${ts>tb?'neg':'pos'}">${ts>tb?'přes limit o '+esc(kc(ts-tb)):'zbývá '+esc(kc(tb-ts))}</span>`:''}</p>`;
 };
+const nwItems=()=>S.nw||(S.nw=[]);
+function nwBlock(){
+ if(prof!=='o')return'';
+ const acc=S.open==null?null:(S.open||0)+allTx().reduce((a,t)=>a+t.a,0),sv=svCalc().tot,it=nwItems();
+ const oth=it.reduce((a,x)=>a+(x.v||0),0),tot=(acc||0)+sv+oth;
+ const row=(l,v,extra)=>`<tr><td class="b">${l}</td><td class="r num ${v<0?'neg':''}">${v==null?'<span class="mut">zadej počáteční zůstatek</span>':esc(kc(v))}</td><td>${extra||''}</td></tr>`;
+ const rows=row('Zůstatek na účtu',acc)+row('Spoření a investice',sv)+it.map(x=>`<tr><td><input type="text" class="nwi" value="${esc(x.n)}" data-nwn="${esc(x.id)}" aria-label="Název"></td><td class="r"><input type="number" class="nwi r" step="1000" inputmode="decimal" value="${x.v||''}" data-nwv="${esc(x.id)}" aria-label="Částka (dluh záporně)"></td><td class="r"><button type="button" class="del" data-nwdel="${esc(x.id)}" aria-label="Smazat">×</button></td></tr>`).join('');
+ return`<div class="nw"><div class="nwh"><span>Čistý majetek</span><b class="${tot<0?'neg':''}">${esc(kc(tot))}</b></div><table class="ov"><tbody>${rows}</tbody></table><div class="f"><input type="text" id="nw-n" class="nwi" placeholder="Další majetek nebo dluh (byt, auto, hypotéka…)" aria-label="Název"><input type="number" id="nw-v" class="nwi" step="1000" inputmode="decimal" placeholder="Kč (dluh záporně)" aria-label="Částka"><button type="button" class="b" data-act="nwadd">Přidat</button></div><p class="hint">Účet + spoření + ostatní majetek − dluhy. Firma (s.r.o.) se nepočítá.</p></div>`;
+}
 P.vyvoj=()=>{
- const ms=months();if(!ms.length)return'<p class="hint">Zatím tu nejsou žádné platby. Celkový přehled se zobrazí po první platbě.</p>';
+ const ms=months();if(!ms.length)return nwBlock()+'<p class="hint">Zatím tu nejsou žádné platby. Přehled měsíců se zobrazí po první platbě.</p>';
  const n=today().slice(0,7),from=ms[0],to=[ms[ms.length-1],n<START.slice(0,7)?from:n].sort().pop();
  const keys=[];for(let[y,m]=from.split('-').map(Number);;){const k=y+'-'+pad(m);if(k>to)break;keys.push(k);if(++m>12){m=1;y++}}
  const T={i:0,o:0,s:0,n:0},d=keys.map(k=>{let i=0,o=0,sp=0;const l=M[k]||[];for(const t of l){const y=typ(t);if(y==='p')i+=t.a;else if(y==='v')o-=t.a;else if(y==='s')sp-=t.a}T.i+=i;T.o+=o;T.s+=sp;T.n+=l.length;return{k,i,o,sp,n:l.length}});
  const f=v=>v?esc(kc(v)):'<span class="mut">–</span>',z=(a,b,c)=>a-b-c;
  const rows=d.map(x=>`<tr class="mrw" data-m="${x.k}"><td class="b">${esc(mname(x.k))}</td><td class="r num pos">${f(x.i)}</td><td class="r num">${f(x.o)}</td><td class="r num">${f(x.sp)}</td><td class="r num ${z(x.i,x.o,x.sp)<0?'neg':''}">${x.n?esc(kc(z(x.i,x.o,x.sp))):'<span class="mut">–</span>'}</td></tr>`).join('');
  const avg=Math.max(1,keys.filter(k=>(M[k]||[]).length).length);
- return`<div class="tot"><div><span>Příjmy celkem</span><b class="pos">${esc(kc(T.i))}</b></div><div><span>Výdaje celkem</span><b>${esc(kc(T.o))}</b></div><div><span>Odloženo do spoření</span><b>${esc(kc(T.s))}</b></div><div><span>Zbývá celkem</span><b class="${z(T.i,T.o,T.s)<0?'neg':''}">${esc(kc(z(T.i,T.o,T.s)))}</b></div></div>
+ return nwBlock()+`<div class="tot"><div><span>Příjmy celkem</span><b class="pos">${esc(kc(T.i))}</b></div><div><span>Výdaje celkem</span><b>${esc(kc(T.o))}</b></div><div><span>Odloženo do spoření</span><b>${esc(kc(T.s))}</b></div><div><span>Zbývá celkem</span><b class="${z(T.i,T.o,T.s)<0?'neg':''}">${esc(kc(z(T.i,T.o,T.s)))}</b></div></div>
  <div class="scroll"><table class="ov"><thead><tr><th>Měsíc</th><th class="r">Příjmy</th><th class="r">Výdaje</th><th class="r">Spoření</th><th class="r">Zbývá</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Celkem</td><td class="r num">${esc(kc(T.i))}</td><td class="r num">${esc(kc(T.o))}</td><td class="r num">${esc(kc(T.s))}</td><td class="r num">${esc(kc(z(T.i,T.o,T.s)))}</td></tr><tr class="avg"><td>Průměr za měsíc</td><td class="r num">${esc(kc(T.i/avg))}</td><td class="r num">${esc(kc(T.o/avg))}</td><td class="r num">${esc(kc(T.s/avg))}</td><td class="r num">${esc(kc(z(T.i,T.o,T.s)/avg))}</td></tr></tfoot></table></div>
  <p class="hint">Klik na měsíc ho otevře. Výdaje bez spoření, „Zbývá“ = příjmy − výdaje − spoření.</p>`;
 };
@@ -1157,6 +1173,8 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button,[data-m]');if(!b)return;
  const d=b.dataset;
  if(d.mn){step(+d.mn);return}
+ if(d.nwdel){commit(()=>{S.nw=nwItems().filter(y=>y.id!==d.nwdel)},'Položka smazána');return}
+ if(d.act==='nwadd'){const n=$('#nw-n').value.trim(),v=Math.round(parseFloat($('#nw-v').value)||0);if(!n)return;commit(()=>{nwItems().push({id:uid(),n,v})},'Položka přidána');return}
  if(d.mp){togglePop(b);return}
  if(d.py){pyr+=+d.py;fillPop();return}
  if(b.id==='b-add'){if(ui.sv)openSv(null);else openTx(null);return}
@@ -1194,7 +1212,7 @@ document.addEventListener('click',e=>{
  else if(act==='restore'){
   let o;try{o=JSON.parse($('#inp').value)}catch{toast('Tohle nevypadá jako záloha z této aplikace',false);return}
   if(!o||!o.S||!Array.isArray(o.S.cats)||typeof o.M!=='object'){toast('Tohle nevypadá jako záloha z této aplikace',false);return}
-  sure(b,()=>{if(demo)endDemo();commit(()=>{S={cats:o.S.cats,rules:o.S.rules||[],open:o.S.open??null,...(o.S.pz?{pz:o.S.pz}:{}),sav:svLoad(o.S,'o'),...(o.S.svOff?{svOff:true}:{})};for(const k in M)delete M[k];for(const k in o.M)if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(o.M[k]))M[k]=o.M[k]},'Data obnovena ze zálohy')});
+  sure(b,()=>{if(demo)endDemo();commit(()=>{S={cats:o.S.cats,rules:o.S.rules||[],open:o.S.open??null,...(o.S.pz?{pz:o.S.pz}:{}),sav:svLoad(o.S,'o'),...(o.S.svOff?{svOff:true}:{}),...(o.S.nw&&o.S.nw.length?{nw:clone(o.S.nw)}:{})};for(const k in M)delete M[k];for(const k in o.M)if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(o.M[k]))M[k]=o.M[k]},'Data obnovena ze zálohy')});
  }
  else if(act==='wipe')sure(b,()=>{if(demo){endDemo();return}commit(()=>{for(const k in M)delete M[k];S=defS()},'Data profilu smazána')});
 });
@@ -1211,6 +1229,7 @@ document.addEventListener('change',e=>{
  if(d.pza){commit(()=>{S.pz=Object.assign(pzs(),{auto:el.checked})},'_');pzSync();return}
  if(d.pzy){commit(()=>{S.pz=Object.assign(pzs(),{y:+el.value})},'_');return}
  if(d.pz){const m=d.pz.match(/^(lim|pay)(\d)$/),v=Math.max(0,Math.round(parseFloat(el.value)||0));commit(()=>{const z=pzs();z[m[1]][+m[2]]=v;S.pz=z},'_');pzSync();return}
+ if(d.nwn||d.nwv){const x=nwItems().find(y=>y.id===(d.nwn||d.nwv));if(x)commit(()=>{if(d.nwn)x.n=el.value.trim()||'Položka';else x.v=Math.round(parseFloat(el.value)||0)},'_');return}
  if(d.bud){const v=Math.max(0,Math.round(parseFloat(el.value)||0));commit(()=>{C[d.bud].b=v},'_');return}
  if(d.ren){const n=el.value.trim();if(!n){el.value=C[d.ren].n;return}commit(()=>{C[d.ren].n=n.slice(0,60)},'_');return}
  if(d.typ){commit(()=>{C[d.typ].t=el.value},'Typ kategorie změněn');return}
@@ -1252,7 +1271,7 @@ function switchProf(p){
 function useLocal(){
  mode='local';let d=null;
  try{d=JSON.parse(localStorage.getItem(LS)||'null')}catch{}
- const rd=x=>x&&x.S&&Array.isArray(x.S.cats)?{S:{cats:x.S.cats,rules:x.S.rules||[],open:x.S.open??null,...(x.S.pz?{pz:x.S.pz}:{}),sav:svLoad(x.S,'o'),...(x.S.svOff?{svOff:true}:{})},M:x.M||{}}:null;
+ const rd=x=>x&&x.S&&Array.isArray(x.S.cats)?{S:{cats:x.S.cats,rules:x.S.rules||[],open:x.S.open??null,...(x.S.pz?{pz:x.S.pz}:{}),sav:svLoad(x.S,'o'),...(x.S.svOff?{svOff:true}:{}),...(x.S.nw&&x.S.nw.length?{nw:clone(x.S.nw)}:{})},M:x.M||{}}:null;
  const src=d&&d.v===2?{o:rd(d.o),f:rd(d.f)}:{o:rd(d),f:null};
  for(const p of['o','f']){
   const r=src[p]||{S:defS(p),M:{}};
@@ -1270,7 +1289,7 @@ function applySnap(snap){
   if(id==='settings')o[p].nS=x;else if(id.startsWith('m-')&&x&&Array.isArray(x.tx))o[p].nM[id.slice(2)]=clone(x.tx)}
  for(const p of['o','f']){
   const{nS,nM}=o[p],cur=p===prof;
-  const s=nS&&Array.isArray(nS.cats)&&nS.cats.length?{cats:clone(nS.cats),rules:clone(nS.rules||[]),open:nS.open??null,...(nS.pz?{pz:clone(nS.pz)}:{}),sav:svLoad(nS,p),...(nS.svOff?{svOff:true}:{})}:defS(p);
+  const s=nS&&Array.isArray(nS.cats)&&nS.cats.length?{cats:clone(nS.cats),rules:clone(nS.rules||[]),open:nS.open??null,...(nS.pz?{pz:clone(nS.pz)}:{}),sav:svLoad(nS,p),...(nS.svOff?{svOff:true}:{}),...(nS.nw&&nS.nw.length?{nw:clone(nS.nw)}:{})}:defS(p);
   if(!cur&&!store[p])store[p]={S:defS(p),M:{},R:null,undo:[]};
   const D=cur?null:store[p];
   if(cur)R={S:s,M:nM};else D.R={S:s,M:nM};
