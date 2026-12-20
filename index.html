@@ -411,6 +411,7 @@ const DEF=[
  ['jid','Jídlo','#d99be8','v',[]],
  ['spo','Sport','#9fe6c0','v',[]],
  ['obl','Oblečení','#f5c79c','v',[]],
+ ['pzd','Paušální daň','#f2a7b6','v',[]],
  ['ost','Ostatní','#cdd3de','v',[]],
  ['spr','Spoření a investice','#86d6ea','s',[]],
  ['pri','Příjmy','#8fdc9f','p',[['mzd','Mzda'],['osv','Příjmy z podnikání (OSVČ)'],['opr','Ostatní příjmy']]],
@@ -729,7 +730,7 @@ function renderInfo(){
 function catOpts(withEmpty=true){
  return(withEmpty?'<option value="">zatím nezatříděno</option>':'')+tops().map(c=>`<optgroup label="${esc(c.n)}"><option value="${esc(c.id)}">${esc(c.n)}</option>${subsOf(c.id).map(s=>`<option value="${esc(s.id)}">\u2003${esc(s.n)}</option>`).join('')}</optgroup>`).join('');
 }
-const PZD=()=>({y:2027,lim:[1000000,1500000,2000000],pay:[9662,16745,27139]});
+const PZD=()=>({y:2027,lim:[1000000,1500000,2000000],pay:[9662,16745,27139],band:0,auto:true,skip:{}});
 const pzs=()=>Object.assign(PZD(),S.pz||{});
 const isPz=t=>{if(t.a<=0)return false;const c=cid(t)&&C[t.c];return!!c&&!!(c.pz||(c.par&&C[c.par]&&C[c.par].pz))};
 function pzCalc(){
@@ -758,6 +759,28 @@ function svCalc(){
  return{it,tot,inv,gain,pct,yr,avg,proj,byPlace:grp(x=>x.place),byType:grp(x=>x.type),line};
 }
 const fdate=d=>(+d.slice(8))+'. '+(+d.slice(5,7))+'. '+d.slice(0,4);
+function pzSync(){
+ if(prof!=='o'||demo||(mode!=='local'&&!loaded))return;
+ const z=pzs(),amt=Math.round(z.pay[z.band||0]||0),now=today().slice(0,7),need=[];
+ for(let y=2027,m=1;;){const k=y+'-'+pad(m);if(k>now)break;need.push(k);if(++m>12){m=1;y++}}
+ const isAuto=t=>t.auto==='pz';
+ const todo=z.auto===false?[]:need.filter(k=>!(z.skip&&z.skip[k]));
+ const dirty=need.some(k=>{const a=(M[k]||[]).filter(isAuto),real=(M[k]||[]).some(t=>!isAuto(t)&&t.c==='pzd');
+  if(z.auto===false)return a.length>0;
+  if(z.skip&&z.skip[k])return a.length>0;
+  return real?a.length>0:(a.length!==1||a[0].a!==-amt)})||(todo.length&&!C['pzd']);
+ if(!dirty)return;
+ commit(()=>{
+  if(!C['pzd'])S.cats.push({id:'pzd',n:'Paušální daň',col:'#f2a7b6',t:'v',b:0});
+  for(const k of need){
+   const arr=M[k]||[],real=arr.some(t=>!isAuto(t)&&t.c==='pzd'),skip=z.skip&&z.skip[k];
+   const keep=arr.filter(t=>!isAuto(t));
+   if(z.auto===false||skip||real||!(amt>0)){if(keep.length!==arr.length){if(keep.length)M[k]=keep;else delete M[k]}continue}
+   M[k]=[...keep,{i:'pz-'+k,d:k+'-20',a:-amt,p:'Finanční správa – paušální daň',m:'Měsíční záloha (automaticky)',c:'pzd',auto:'pz'}];
+  }
+  reidx();
+ },'_');
+}
 const hasPzCat=()=>S.cats.some(c=>c.pz);
 const P={};
 P.sporeni=()=>{
@@ -800,7 +823,7 @@ P.pausal=()=>{
  <div class="pzbar" role="img" aria-label="Příjmy vůči limitu"><i style="width:${Math.min(100,r.pct)}%;background:${col}"></i>${pos.slice(0,2).map(x=>`<u style="left:${x}%"></u>`).join('')}</div>
  <div class="pzl"><span>0</span><span>${esc(tis(z.lim[0]))} · 1. pásmo</span><span>${esc(tis(z.lim[1]))} · 2. pásmo</span><span>${esc(tis(z.lim[2]))} · 3. pásmo</span></div>
  ${msg}<h3 style="margin-top:18px">Příjmy po měsících</h3>${rows}
- <details class="pzd"><summary>Nastavení pásem a záloh</summary><p class="hint">Předvyplněno podle Finanční správy pro rok 2027 (1. pásmo 9 662 Kč, 2. a 3. beze změny). Částky a limity si před použitím ověř u Finanční správy, můžeš je tu upravit. Do 1. a 2. pásma se mohou vejít i vyšší příjmy, když nejméně 75 % příjmů tvoří činnosti s paušálem výdajů 80 % nebo 60 % – v tom případě zvyš limity ručně.</p><div class="pzs">${[0,1,2].map(i=>`<label>Limit příjmů ${i+1}. pásma (Kč)<input type="number" min="0" step="1000" inputmode="numeric" id="pz-l${i}" data-pz="lim${i}" value="${z.lim[i]}"></label>`).join('')}${[0,1,2].map(i=>`<label>Měsíční záloha ${i+1}. pásma (Kč)<input type="number" min="0" step="1" inputmode="numeric" id="pz-p${i}" data-pz="pay${i}" value="${z.pay[i]}"></label>`).join('')}</div></details>`;
+ <details class="pzd"><summary>Nastavení pásem a záloh</summary><div class="pzs" style="margin-bottom:10px"><label>Pásmo, ve kterém platíš<select id="pz-b" class="pzy" data-pzb="1">${[0,1,2].map(i=>`<option value="${i}"${(z.band||0)===i?' selected':''}>${i+1}. pásmo · ${esc(kc(z.pay[i]))} měsíčně</option>`).join('')}</select></label><label style="display:flex;gap:8px;align-items:center;margin-top:18px"><input type="checkbox" id="pz-a" data-pza="1"${z.auto!==false?' checked':''} style="width:16px;height:16px"> Každý měsíc přidat zálohu mezi výdaje</label></div><p class="hint">Předvyplněno podle Finanční správy pro rok 2027 (1. pásmo 9 662 Kč, 2. a 3. beze změny). Částky a limity si před použitím ověř u Finanční správy, můžeš je tu upravit. Do 1. a 2. pásma se mohou vejít i vyšší příjmy, když nejméně 75 % příjmů tvoří činnosti s paušálem výdajů 80 % nebo 60 % – v tom případě zvyš limity ručně.</p><div class="pzs">${[0,1,2].map(i=>`<label>Limit příjmů ${i+1}. pásma (Kč)<input type="number" min="0" step="1000" inputmode="numeric" id="pz-l${i}" data-pz="lim${i}" value="${z.lim[i]}"></label>`).join('')}${[0,1,2].map(i=>`<label>Měsíční záloha ${i+1}. pásma (Kč)<input type="number" min="0" step="1" inputmode="numeric" id="pz-p${i}" data-pz="pay${i}" value="${z.pay[i]}"></label>`).join('')}</div></details>`;
 };
 P.platby=()=>{
  const f=filtered(),opts=catOpts(),sh=f.slice(0,ui.lim);
@@ -941,7 +964,7 @@ function doImport(){
  const r2=impCalc();
  let last='';
  commit(()=>{for(const t of r2.fresh){t.c=ruleCat(t);const k=t.d.slice(0,7);(M[k]||(M[k]=[])).push(t);if(k>last)last=k}},`Naimportováno ${r2.fresh.length} ${plat(r2.fresh.length)}`);
- imp=null;ui.m=last||ui.m;ui.panel='platby';ui.sel=ui.sub=null;render();
+ imp=null;ui.m=last||ui.m;ui.panel='platby';ui.sel=ui.sub=null;render();pzSync();
 }
 
 /* ---------- úpravy ---------- */
@@ -1050,7 +1073,7 @@ $('#txf').addEventListener('submit',e=>{
 $('#f-x').addEventListener('click',closeDlg);
 $('#f-del').addEventListener('click',e=>sure(e.currentTarget,()=>{
  const t=findTx(edId);if(!t)return;
- commit(()=>{const k=t.d.slice(0,7);M[k]=M[k].filter(x=>x!==t);if(!M[k].length)delete M[k]},'Platba smazána');closeDlg();
+ commit(()=>{const k=t.d.slice(0,7);M[k]=M[k].filter(x=>x!==t);if(!M[k].length)delete M[k];if(t.auto==='pz'){const z=pzs();z.skip=Object.assign({},z.skip,{[k]:1});S.pz=z}},'Platba smazána');closeDlg();
 }));
 $('#toast-u').addEventListener('click',()=>{$('#toast').hidden=true;doUndo()});
 
@@ -1106,8 +1129,10 @@ document.addEventListener('change',e=>{
  if(d.map!==undefined){imp.map[d.map]=+el.value;renderPanel();return}
  if(d.svVal){const v=Math.max(0,Math.round((parseFloat(el.value)||0)*100)/100);commit(()=>{const x=sav().find(y=>y.id===d.svVal);if(x&&x.v!==v){x.v=v;svHist(x)}},'Hodnota aktualizována');return}
  if(d.pzc){commit(()=>{C[d.pzc].pz=el.checked},'_');return}
+ if(d.pzb){commit(()=>{S.pz=Object.assign(pzs(),{band:+el.value})},'_');pzSync();return}
+ if(d.pza){commit(()=>{S.pz=Object.assign(pzs(),{auto:el.checked})},'_');pzSync();return}
  if(d.pzy){commit(()=>{S.pz=Object.assign(pzs(),{y:+el.value})},'_');return}
- if(d.pz){const m=d.pz.match(/^(lim|pay)(\d)$/),v=Math.max(0,Math.round(parseFloat(el.value)||0));commit(()=>{const z=pzs();z[m[1]][+m[2]]=v;S.pz=z},'_');return}
+ if(d.pz){const m=d.pz.match(/^(lim|pay)(\d)$/),v=Math.max(0,Math.round(parseFloat(el.value)||0));commit(()=>{const z=pzs();z[m[1]][+m[2]]=v;S.pz=z},'_');pzSync();return}
  if(d.bud){const v=Math.max(0,Math.round(parseFloat(el.value)||0));commit(()=>{C[d.bud].b=v},'_');return}
  if(d.ren){const n=el.value.trim();if(!n){el.value=C[d.ren].n;return}commit(()=>{C[d.ren].n=n.slice(0,60)},'_');return}
  if(d.typ){commit(()=>{C[d.typ].t=el.value},'Typ kategorie změněn');return}
@@ -1150,7 +1175,7 @@ function useLocal(){
  if(!demo&&!months().length)ui.panel='import';
  setStat('Uloženo v tomto prohlížeči');render();afterLoad();
 }
-function afterLoad(){if(want&&want!==prof){const w=want;want=null;switchProf(w)}want=null}
+function afterLoad(){pzSync();if(want&&want!==prof){const w=want;want=null;switchProf(w)}want=null}
 function applySnap(snap){
  const o={o:{nS:null,nM:{}},f:{nS:null,nM:{}}};
  for(const d of snap.docs){const x=d.data(),f=d.id.startsWith('f-'),p=f?'f':'o',id=f?d.id.slice(2):d.id;
