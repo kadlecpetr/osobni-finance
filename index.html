@@ -512,7 +512,7 @@ let mode='load',demo=false,db=null,base='',loaded=false,imp=null,undo=[],pend=fa
 const LS='moje-finance-v1';
 const START='2027-01-01';
 const defM=()=>months().slice(-1)[0]||(today()<START?START.slice(0,7):today().slice(0,7));
-const PN={o:'Osobní IČO',f:'Redefine Living s.r.o.'};
+const PN={o:'IČO',f:'Redefine Living s.r.o.'};
 
 const reidx=()=>{C={};S.cats.forEach(c=>C[c.id]=c)};
 const cid=t=>t.c&&C[t.c]?t.c:null;
@@ -872,7 +872,7 @@ P.sporeni=()=>{
  }else ch=`<p class="hint" style="margin-top:16px">Graf vývoje se objeví, jakmile hodnotu aspoň u jedné položky znovu aktualizuješ (třeba jednou za měsíc přímo v tabulce).</p>`;
  const yy=Math.max(2027,new Date().getFullYear());let dep=0,dm=0;
  for(const k in M)if(k.startsWith(String(yy))){let m=0;for(const t of M[k])if(typ(t)==='s')m-=t.a;if(m){dep+=m;dm++}}
- const depl=`<div class="flow" style="margin-bottom:12px"><div class="fl"><span>Odloženo z Osobního IČO v roce ${yy}</span><b style="color:var(--co2)">${esc(kc(dep))}</b></div><div class="fl"><span>Průměrně měsíčně</span><b>${dm?esc(kc(dep/dm)):'—'}</b></div><p class="hint" style="margin:0;flex:1 1 220px">Platby na spořicí účet nebo do investice zatřiď v Osobním IČO do kategorie „Spoření a investice“. Tady pak zapisuješ, kde peníze leží a jak rostou.</p></div>`;
+ const depl=`<div class="flow" style="margin-bottom:12px"><div class="fl"><span>Odloženo z IČO v roce ${yy}</span><b style="color:var(--co2)">${esc(kc(dep))}</b></div><div class="fl"><span>Průměrně měsíčně</span><b>${dm?esc(kc(dep/dm)):'—'}</b></div><p class="hint" style="margin:0;flex:1 1 220px">Platby na spořicí účet nebo do investice zatřiď v Osobním IČO do kategorie „Spoření a investice“. Tady pak zapisuješ, kde peníze leží a jak rostou.</p></div>`;
  return depl+`<div class="kp"><div class="k"><span>Celkem našetřeno</span><b>${esc(kc(c.tot))}</b><small>${c.it.length} ${c.it.length===1?'položka':c.it.length<5?'položky':'položek'}</small></div><div class="k"><span>Vloženo</span><b>${c.inv?esc(kc(c.inv)):'—'}</b><small>${c.inv?'u položek s vyplněným vkladem':'zadej „vloženo“ u položek'}</small></div><div class="k"><span>Zhodnocení</span><b class="${c.pct==null?'':c.gain>=0?'pos':'neg'}">${c.pct==null?'—':esc(kcs(c.gain))}</b><small>${c.pct==null?'zatím nelze spočítat':c.pct.toFixed(1).replace('.',',')+' % z vložených'}</small></div><div class="k"><span>Očekávaný výnos za rok</span><b>${c.yr?esc(kc(c.yr)):'—'}</b><small>${c.avg!=null?'průměrně '+c.avg.toFixed(2).replace('.',',')+' % p.a.':'zadej úrok u položek'}</small></div></div>
  ${c.tot===0?'<p class="hint" style="margin-top:12px">Zadej do tabulky aktuální zůstatek a úrok u každého účtu. Přes „Upravit“ doplníš i to, kolik jsi na účet celkem vložil.</p>':''}<div class="tools" style="margin-top:14px"><span class="sp"></span><button type="button" class="b sm pri" data-sv-ed="">+ Přidat položku</button></div>
  <div class="scroll"><table class="stack"><thead><tr><th>Název</th><th>Kde</th><th>Typ</th><th class="r">Hodnota</th><th class="r">Vloženo</th><th class="r">Zhodnocení</th><th class="r">Úrok p.a.</th><th class="r">Výnos za rok</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
