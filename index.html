@@ -270,14 +270,6 @@ details.pzd summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:34
 .chart polygon{fill:var(--co2);opacity:.1}
 .pj{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
 @media(max-width:900px){.sv-in{min-height:40px;font-size:16px}}
-[hidden]{display:none!important}
-.top{position:sticky;top:0;z-index:20}
-.top .chips{order:9;flex:1 1 100%;margin:0;padding:6px 0 0;border-top:1px solid var(--line);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px}
-.top .chip{flex:none;border:0;background:transparent;border-radius:7px;min-height:32px;padding:0 11px;font-size:13px;font-weight:500;color:var(--mut)}
-.top .chip small{color:inherit;opacity:.8}
-.top .chip:hover{background:var(--soft);color:var(--ink)}
-.top .chip.on{background:var(--co);color:#fff}
-@media(max-width:900px){.top .chip{min-height:40px}}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -289,11 +281,10 @@ details.pzd summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:34
   <nav id="tabs" aria-label="Období"></nav>
   <span id="stat">Načítám…</span>
   <button class="add" id="b-add" type="button">+ Platba</button>
-  <div class="chips" id="chips" role="tablist" aria-label="Sekce"></div>
 </header>
 <div id="banner"></div>
 <main>
-  <section class="card" id="mapcard" aria-label="Kam šly peníze">
+  <section class="card" aria-label="Kam šly peníze">
     <div class="srch">
       <input id="q" type="search" placeholder="Hledat platbu nebo kategorii a Enter…" autocomplete="off" aria-label="Hledat">
       <small>Klik na dlaždici ukáže dole její platby.</small>
@@ -303,6 +294,7 @@ details.pzd summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:34
   <section class="card" aria-label="Přehled">
     <div class="crumb" id="crumb"></div>
     <div class="kp" id="kpi"></div>
+    <div class="chips" id="chips" role="tablist"></div>
     <div id="panel"></div>
   </section>
 </main>
@@ -801,8 +793,6 @@ function render(){
  if(ui.m==='all'&&months().length<2)ui.m=defM();
  if(ui.sel&&ui.sel!=='_nez'&&!C[ui.sel])ui.sel=ui.sub=null;
  renderTabs();renderBanner();renderMap();renderInfo();renderPanel();pend=false;
- const ov=['platby','rozpocty','vyvoj'].includes(ui.panel);
- $('#mapcard').hidden=!ov;$('#crumb').hidden=$('#kpi').hidden=!ov;
 }
 function softRender(){
  const a=document.activeElement;
