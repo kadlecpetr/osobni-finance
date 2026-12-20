@@ -428,10 +428,10 @@ const dlab=d=>(+d.slice(8,10))+'. '+(+d.slice(5,7))+'.'+(ui.m==='all'?' '+d.slic
 
 /* ---------- výchozí kategorie ---------- */
 const DEF=[
+ ['pzd','Paušální daň','#f2a7b6','v',[]],
  ['jid','Jídlo','#d99be8','v',[]],
  ['spo','Sport','#9fe6c0','v',[]],
  ['obl','Oblečení','#f5c79c','v',[]],
- ['pzd','Paušální daň','#f2a7b6','v',[]],
  ['ost','Ostatní','#cdd3de','v',[]],
  ['spr','Spoření a investice','#86d6ea','s',[]],
  ['pri','Příjmy','#8fdc9f','p',[['mzd','Mzda'],['osv','Příjmy z podnikání (OSVČ)'],['opr','Ostatní příjmy']]],
@@ -485,7 +485,7 @@ const cid=t=>t.c&&C[t.c]?t.c:null;
 const topOf=id=>{const c=C[id];return c?(c.par?C[c.par]||null:c):null};
 const typ=t=>{const c=cid(t)&&topOf(t.c);return c?c.t:(t.a>0?'p':'v')};
 const isOut=t=>{const y=typ(t);return y==='v'||y==='s'};
-const tops=()=>S.cats.filter(c=>!c.par);
+const tops=()=>S.cats.filter(c=>!c.par).sort((a,b)=>(b.id==='pzd')-(a.id==='pzd'));
 const subsOf=id=>S.cats.filter(c=>c.par===id);
 const catName=id=>{const c=C[id];if(!c)return'';const p=c.par&&C[c.par];return p?p.n+' › '+c.n:c.n};
 const months=()=>Object.keys(M).filter(k=>M[k]&&M[k].length).sort();
@@ -683,7 +683,7 @@ function renderMap(){
  }
  const a=agg(per());
  if(!a.n){el.innerHTML=`<div class="empty"><h2>V tomhle období zatím nejsou žádné výdaje</h2><p>Vyber jiný měsíc nahoře nebo přidej platbu.</p></div>`;return}
- const t2=Object.keys(a.top).sort((x,y)=>a.top[y].v-a.top[x].v);
+ const t2=Object.keys(a.top).sort((x,y)=>((y==='pzd')-(x==='pzd'))||(a.top[y].v-a.top[x].v));
  const per1=ui.m==='all'?'za celé období':'za '+MES[+ui.m.slice(5,7)-1];
  let h=`<div class="row r1"><div class="lab">Celkem<b>${esc(tis(a.tot))}</b></div><div class="tiles">${tile('data-all','all','Kam šly peníze '+per1,'#a9b4f5',a.tot,a.n,!ui.sel)}</div></div>`;
  h+=`<div class="row r2"><div class="lab">Kategorie<b>${t2.length}</b></div><div class="tiles${ui.sel?' dim':''}">${t2.map(id=>{
