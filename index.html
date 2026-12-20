@@ -271,6 +271,15 @@ details.pzd summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:34
 .pj{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
 @media(max-width:900px){.sv-in{min-height:40px;font-size:16px}}
 [hidden]{display:none!important}
+#prof button[data-prof=f]{margin-left:14px;position:relative}
+#prof button[data-prof=f]::before{content:"";position:absolute;left:-9px;top:6px;bottom:6px;width:1px;background:var(--line)}
+.flow{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.flow i{font-style:normal;color:var(--mut)}
+.fl span{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.fl b{font:700 18px/1.25 var(--hd);font-variant-numeric:tabular-nums}
+.fbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--soft);margin:10px 0 14px}
+.fbar u{display:block;text-decoration:none}
+#flow:empty{display:none}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -294,6 +303,7 @@ details.pzd summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:34
   </section>
   <section class="card" aria-label="Přehled">
     <div class="crumb" id="crumb"></div>
+    <div id="flow"></div>
     <div class="kp" id="kpi"></div>
     <div class="chips" id="chips" role="tablist"></div>
     <div id="panel"></div>
@@ -634,7 +644,7 @@ function renderMap(){
  el.innerHTML=h;
 }
 function renderTabs(){
- $('#prof').innerHTML=['o','f','s'].map(p=>{const on=p==='s'?ui.sv:(prof===p&&!ui.sv);return`<button type="button" role="tab" aria-selected="${on}" data-prof="${p}" class="${on?'on':''}">${p==='s'?'Spoření':PN[p]}</button>`}).join('');
+ $('#prof').innerHTML=['o','s','f'].map(p=>{const on=p==='s'?ui.sv:(prof===p&&!ui.sv);return`<button type="button" role="tab" aria-selected="${on}" data-prof="${p}" class="${on?'on':''}">${p==='s'?'Spoření':PN[p]}</button>`}).join('');
  document.body.dataset.prof=prof;
  const ms=months();if(!ms.length)ms.push(ui.m||defM());
  const yrs=new Set(ms.map(k=>k.slice(0,4))).size>1;
@@ -660,6 +670,11 @@ function renderInfo(){
  const left=k.inc-k.out-k.sav,rate=k.inc>0?Math.round((left+k.sav)/k.inc*100):null;
  const endLab=ui.m==='all'?'dnes':(()=>{const[y,m]=ui.m.split('-').map(Number);const ld=new Date(y,m,0).getDate();return ui.m===today().slice(0,7)?'dnes':ld+'. '+m+'.'})();
  const alarm=k.un+k.over.length;
+ {const fl=$('#flow');
+  if(prof==='o'&&!ui.sv&&(k.inc>0||k.out>0||k.sav>0)){
+   const base=Math.max(k.inc,k.out+k.sav,1),w=v=>Math.max(0,v)/base*100;
+   fl.innerHTML=`<div class="flow"><div class="fl"><span>Příjmy</span><b class="pos">${esc(kc(k.inc))}</b></div><i>→</i><div class="fl"><span>Výdaje</span><b>${esc(kc(k.out))}</b></div><i>→</i><div class="fl"><span>Odloženo do spoření</span><b style="color:var(--co2)">${esc(kc(k.sav))}</b></div><i>→</i><div class="fl"><span>Zbývá na účtu</span><b class="${left<0?'neg':''}">${esc(kc(left))}</b></div></div><div class="fbar" role="img" aria-label="Rozdělení příjmů"><u style="width:${w(k.out)}%;background:#cdd3de"></u><u style="width:${w(k.sav)}%;background:var(--co2)"></u><u style="width:${w(left)}%;background:#8fdc9f"></u></div>`;
+  }else fl.innerHTML='';}
  $('#kpi').innerHTML=[
   `<div class="k"><span>Příjmy</span><b class="pos">${esc(kc(k.inc))}</b><small>${k.ni} ${plat(k.ni)}</small></div>`,
   `<div class="k"><span>Výdaje</span><b>${esc(kc(k.out))}</b><small>${k.no} ${plat(k.no)}${ui.m!=='all'&&k.out?' · '+esc(kc(k.out/Math.max(1,ui.m===today().slice(0,7)?new Date().getDate():new Date(+ui.m.slice(0,4),+ui.m.slice(5,7),0).getDate())))+' za den':''}</small></div>`,
@@ -718,7 +733,10 @@ P.sporeni=()=>{
   const pts=c.line.map((p,i)=>`${(i/(n-1)*600).toFixed(1)},${(112-(p.v-mn)/rg*100).toFixed(1)}`).join(' ');
   ch=`<h3 style="margin-top:20px">Vývoj celkové hodnoty</h3><svg class="chart" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Vývoj celkové hodnoty spoření"><polygon points="0,120 ${pts} 600,120"></polygon><polyline points="${pts}"></polyline></svg><div class="pzl"><span>${esc(fdate(c.line[0].d))} · ${esc(kc(c.line[0].v))}</span><span>${esc(fdate(c.line[n-1].d))} · ${esc(kc(c.line[n-1].v))}</span></div>`;
  }else ch=`<p class="hint" style="margin-top:16px">Graf vývoje se objeví, jakmile hodnotu aspoň u jedné položky znovu aktualizuješ (třeba jednou za měsíc přímo v tabulce).</p>`;
- return`<div class="kp"><div class="k"><span>Celkem našetřeno</span><b>${esc(kc(c.tot))}</b><small>${c.it.length} ${c.it.length===1?'položka':c.it.length<5?'položky':'položek'}</small></div><div class="k"><span>Vloženo</span><b>${c.inv?esc(kc(c.inv)):'—'}</b><small>${c.inv?'u položek s vyplněným vkladem':'zadej „vloženo“ u položek'}</small></div><div class="k"><span>Zhodnocení</span><b class="${c.pct==null?'':c.gain>=0?'pos':'neg'}">${c.pct==null?'—':esc(kcs(c.gain))}</b><small>${c.pct==null?'zatím nelze spočítat':c.pct.toFixed(1).replace('.',',')+' % z vložených'}</small></div><div class="k"><span>Očekávaný výnos za rok</span><b>${c.yr?esc(kc(c.yr)):'—'}</b><small>${c.avg!=null?'průměrně '+c.avg.toFixed(2).replace('.',',')+' % p.a.':'zadej úrok u položek'}</small></div></div>
+ const yy=Math.max(2027,new Date().getFullYear());let dep=0,dm=0;
+ for(const k in M)if(k.startsWith(String(yy))){let m=0;for(const t of M[k])if(typ(t)==='s')m-=t.a;if(m){dep+=m;dm++}}
+ const depl=`<div class="flow" style="margin-bottom:12px"><div class="fl"><span>Odloženo z Osobního IČO v roce ${yy}</span><b style="color:var(--co2)">${esc(kc(dep))}</b></div><div class="fl"><span>Průměrně měsíčně</span><b>${dm?esc(kc(dep/dm)):'—'}</b></div><p class="hint" style="margin:0;flex:1 1 220px">Platby na spořicí účet nebo do investice zatřiď v Osobním IČO do kategorie „Spoření a investice“. Tady pak zapisuješ, kde peníze leží a jak rostou.</p></div>`;
+ return depl+`<div class="kp"><div class="k"><span>Celkem našetřeno</span><b>${esc(kc(c.tot))}</b><small>${c.it.length} ${c.it.length===1?'položka':c.it.length<5?'položky':'položek'}</small></div><div class="k"><span>Vloženo</span><b>${c.inv?esc(kc(c.inv)):'—'}</b><small>${c.inv?'u položek s vyplněným vkladem':'zadej „vloženo“ u položek'}</small></div><div class="k"><span>Zhodnocení</span><b class="${c.pct==null?'':c.gain>=0?'pos':'neg'}">${c.pct==null?'—':esc(kcs(c.gain))}</b><small>${c.pct==null?'zatím nelze spočítat':c.pct.toFixed(1).replace('.',',')+' % z vložených'}</small></div><div class="k"><span>Očekávaný výnos za rok</span><b>${c.yr?esc(kc(c.yr)):'—'}</b><small>${c.avg!=null?'průměrně '+c.avg.toFixed(2).replace('.',',')+' % p.a.':'zadej úrok u položek'}</small></div></div>
  <div class="tools" style="margin-top:14px"><span class="sp"></span><button type="button" class="b sm pri" data-sv-ed="">+ Přidat položku</button></div>
  <div class="scroll"><table class="stack"><thead><tr><th>Název</th><th>Kde</th><th>Typ</th><th class="r">Hodnota</th><th class="r">Vloženo</th><th class="r">Zhodnocení</th><th class="r">Úrok p.a.</th><th class="r">Výnos za rok</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
  <p class="hint">Hodnotu měň přímo v tabulce, každá změna se uloží i do historie pro graf.</p>
@@ -795,7 +813,7 @@ function render(){
  if(ui.sel&&ui.sel!=='_nez'&&!C[ui.sel])ui.sel=ui.sub=null;
  if(prof!=='o')ui.sv=false;
  renderTabs();renderBanner();renderMap();renderInfo();renderPanel();pend=false;
- $('#mapcard').hidden=ui.sv;$('#crumb').hidden=$('#kpi').hidden=$('#chips').hidden=$('#tabs').hidden=!!ui.sv;
+ $('#mapcard').hidden=ui.sv;$('#crumb').hidden=$('#kpi').hidden=$('#chips').hidden=$('#tabs').hidden=$('#flow').hidden=!!ui.sv;
 }
 function softRender(){
  const a=document.activeElement;
@@ -1002,6 +1020,7 @@ $('#toast-u').addEventListener('click',()=>{$('#toast').hidden=true;doUndo()});
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,[data-m]');if(!b)return;
  const d=b.dataset;
+ if(b.id==='b-add'){if(ui.sv)openSv(null);else openTx(null);return}
  if(d.prof){if(d.prof==='s'){if(prof!=='o')switchProf('o');ui.sv=true;render();return}ui.sv=false;if(d.prof===prof)render();else switchProf(d.prof);return}
  if(d.m){ui.m=d.m;ui.lim=150;if(ui.panel==='vyvoj')ui.panel='platby';render();return}
  if(d.all){ui.sel=ui.sub=null;render();return}
