@@ -270,6 +270,7 @@ details.pzd summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:34
 .chart polygon{fill:var(--co2);opacity:.1}
 .pj{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
 @media(max-width:900px){.sv-in{min-height:40px;font-size:16px}}
+[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -284,7 +285,7 @@ details.pzd summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:34
 </header>
 <div id="banner"></div>
 <main>
-  <section class="card" aria-label="Kam šly peníze">
+  <section class="card" id="mapcard" aria-label="Kam šly peníze">
     <div class="srch">
       <input id="q" type="search" placeholder="Hledat platbu nebo kategorii a Enter…" autocomplete="off" aria-label="Hledat">
       <small>Klik na dlaždici ukáže dole její platby.</small>
@@ -633,7 +634,7 @@ function renderMap(){
  el.innerHTML=h;
 }
 function renderTabs(){
- $('#prof').innerHTML=['o','f'].map(p=>`<button type="button" role="tab" aria-selected="${prof===p}" data-prof="${p}" class="${prof===p?'on':''}">${PN[p]}</button>`).join('');
+ $('#prof').innerHTML=['o','f','s'].map(p=>{const on=p==='s'?ui.sv:(prof===p&&!ui.sv);return`<button type="button" role="tab" aria-selected="${on}" data-prof="${p}" class="${on?'on':''}">${p==='s'?'Spoření':PN[p]}</button>`}).join('');
  document.body.dataset.prof=prof;
  const ms=months();if(!ms.length)ms.push(ui.m||defM());
  const yrs=new Set(ms.map(k=>k.slice(0,4))).size>1;
@@ -667,7 +668,7 @@ function renderInfo(){
   `<div class="k"><span>Zůstatek na účtu</span><b>${S.open==null?'—':esc(kc(k.bal))}</b><small>${S.open==null?'zadej počáteční zůstatek v Kategoriích':'k '+esc(endLab)}</small></div>`,
   `<button type="button" class="k" data-go="un"><span>Kontrolky</span><b class="${alarm?'warn':'pos'}">${alarm}</b><small>${k.un} ${k.un===1?'nezatříděná':'nezatříděných'}${k.over.length?' · přetaženo: '+esc(k.over.map(c=>c.n).join(', ')):''}</small></button>`
  ].join('');
- const svx=prof==='o'?[['sporeni','Spoření',sav().length?tis(svCalc().tot):'']]:[];
+ const svx=false?[['sporeni','Spoření',sav().length?tis(svCalc().tot):'']]:[];
  const pzx=prof==='o'?[['pausal','Paušální daň',(()=>{const r=pzCalc();return hasPzCat()?Math.round(r.pct)+' %':''})()]]:[];
  const P=[['platby','Platby',filtered().length],['rozpocty','Rozpočty',''],['vyvoj','Vývoj po měsících',months().length||''],['kategorie','Kategorie a pravidla',S.rules.length?S.rules.length+' pravidel':''],...svx,...pzx,['import','Import výpisu',''],['zaloha','Záloha','']];
  $('#chips').innerHTML=P.map(([id,n,c])=>`<button type="button" role="tab" aria-selected="${ui.panel===id}" class="chip${ui.panel===id?' on':''}" data-p="${id}">${n}${c!==''?`<small>${esc(c)}</small>`:''}</button>`).join('');
@@ -787,12 +788,14 @@ P.import=()=>{
 };
 P.zaloha=()=>`<div class="grid2"><div><h3>Uložit zálohu</h3><p class="hint">Zkopíruje platby, kategorie a pravidla profilu „${PN[prof]}“ jako text (druhý profil se zálohuje zvlášť). Ulož si ho třeba do poznámek.</p><div class="f"><button type="button" class="b pri" data-act="copyjson">Zkopírovat zálohu</button><button type="button" class="b" data-act="copycsv">Zkopírovat platby období jako CSV</button></div><textarea id="out" readonly hidden aria-label="Text ke zkopírování"></textarea></div>
 <div><h3>Obnovit ze zálohy</h3><p class="hint">Vlož text zálohy. Současná data se nahradí.</p><textarea id="inp" placeholder="Sem vlož zálohu…" aria-label="Záloha k obnovení"></textarea><div class="f"><button type="button" class="b" data-act="restore">Obnovit</button><span class="sp"></span><button type="button" class="b danger" data-act="wipe">Smazat data profilu</button></div></div></div>`;
-function renderPanel(){$('#panel').innerHTML=(P[ui.panel]||P.platby)()}
+function renderPanel(){$('#panel').innerHTML=(ui.sv?P.sporeni:(P[ui.panel]||P.platby))()}
 function render(){
  if(!ui.m||(ui.m!=='all'&&!M[ui.m]&&months().length))ui.m=defM();
  if(ui.m==='all'&&months().length<2)ui.m=defM();
  if(ui.sel&&ui.sel!=='_nez'&&!C[ui.sel])ui.sel=ui.sub=null;
+ if(prof!=='o')ui.sv=false;
  renderTabs();renderBanner();renderMap();renderInfo();renderPanel();pend=false;
+ $('#mapcard').hidden=ui.sv;$('#crumb').hidden=$('#kpi').hidden=$('#chips').hidden=$('#tabs').hidden=!!ui.sv;
 }
 function softRender(){
  const a=document.activeElement;
@@ -999,7 +1002,7 @@ $('#toast-u').addEventListener('click',()=>{$('#toast').hidden=true;doUndo()});
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,[data-m]');if(!b)return;
  const d=b.dataset;
- if(d.prof){switchProf(d.prof);return}
+ if(d.prof){if(d.prof==='s'){if(prof!=='o')switchProf('o');ui.sv=true;render();return}ui.sv=false;if(d.prof===prof)render();else switchProf(d.prof);return}
  if(d.m){ui.m=d.m;ui.lim=150;if(ui.panel==='vyvoj')ui.panel='platby';render();return}
  if(d.all){ui.sel=ui.sub=null;render();return}
  if(d.top){ui.sel=ui.sel===d.top&&!ui.sub?null:d.top;ui.sub=null;ui.lim=150;ui.panel='platby';render();return}
