@@ -408,7 +408,9 @@ const DEFF=[
 ];
 const buildDef=(D=DEF)=>D.flatMap(([id,n,col,t,ss])=>[{id,n,col,t,b:0},...ss.map(([k,sn])=>({id:id+'-'+k,n:sn,par:id,...(id+'-'+k==='pri-osv'?{pz:true}:{})}))]);
 let prof='o';
-const defS=(p=prof)=>({cats:buildDef(p==='f'?DEFF:DEF),rules:[],open:null});
+const seedSav=()=>[['csob','Spořicí účet ČSOB','ČSOB'],['creditas','Spořicí účet Creditas','Creditas']].map(([id,n,place])=>({id,n,place,type:'Spořicí účet',v:0,inv:0,rate:null,note:'',hist:[]}));
+const svLoad=(x,p)=>Array.isArray(x.sav)&&x.sav.length?clone(x.sav):(p==='o'&&!x.svOff?seedSav():[]);
+const defS=(p=prof)=>({cats:buildDef(p==='f'?DEFF:DEF),rules:[],open:null,sav:p==='o'?seedSav():[]});
 
 /* ---------- stav ---------- */
 let S=defS(),M={},R={S:defS(),M:{}};
@@ -446,7 +448,7 @@ const q={};
 const pdata=p=>p===prof?{S,M}:store[p];
 function bodyOf(p,id){
  const D=pdata(p);if(!D)return null;
- if(id==='settings')return{cats:D.S.cats,rules:D.S.rules,open:D.S.open,pz:D.S.pz||null,sav:D.S.sav||[],v:1};
+ if(id==='settings')return{cats:D.S.cats,rules:D.S.rules,open:D.S.open,pz:D.S.pz||null,sav:D.S.sav||[],svOff:!!D.S.svOff,v:1};
  const k=id.slice(2);return D.M[k]&&D.M[k].length?{tx:D.M[k]}:null;
 }
 function saveLocal(){
@@ -737,7 +739,7 @@ P.sporeni=()=>{
  for(const k in M)if(k.startsWith(String(yy))){let m=0;for(const t of M[k])if(typ(t)==='s')m-=t.a;if(m){dep+=m;dm++}}
  const depl=`<div class="flow" style="margin-bottom:12px"><div class="fl"><span>Odloženo z Osobního IČO v roce ${yy}</span><b style="color:var(--co2)">${esc(kc(dep))}</b></div><div class="fl"><span>Průměrně měsíčně</span><b>${dm?esc(kc(dep/dm)):'—'}</b></div><p class="hint" style="margin:0;flex:1 1 220px">Platby na spořicí účet nebo do investice zatřiď v Osobním IČO do kategorie „Spoření a investice“. Tady pak zapisuješ, kde peníze leží a jak rostou.</p></div>`;
  return depl+`<div class="kp"><div class="k"><span>Celkem našetřeno</span><b>${esc(kc(c.tot))}</b><small>${c.it.length} ${c.it.length===1?'položka':c.it.length<5?'položky':'položek'}</small></div><div class="k"><span>Vloženo</span><b>${c.inv?esc(kc(c.inv)):'—'}</b><small>${c.inv?'u položek s vyplněným vkladem':'zadej „vloženo“ u položek'}</small></div><div class="k"><span>Zhodnocení</span><b class="${c.pct==null?'':c.gain>=0?'pos':'neg'}">${c.pct==null?'—':esc(kcs(c.gain))}</b><small>${c.pct==null?'zatím nelze spočítat':c.pct.toFixed(1).replace('.',',')+' % z vložených'}</small></div><div class="k"><span>Očekávaný výnos za rok</span><b>${c.yr?esc(kc(c.yr)):'—'}</b><small>${c.avg!=null?'průměrně '+c.avg.toFixed(2).replace('.',',')+' % p.a.':'zadej úrok u položek'}</small></div></div>
- <div class="tools" style="margin-top:14px"><span class="sp"></span><button type="button" class="b sm pri" data-sv-ed="">+ Přidat položku</button></div>
+ ${c.tot===0?'<p class="hint" style="margin-top:12px">Zadej do tabulky aktuální zůstatek a úrok u každého účtu. Přes „Upravit“ doplníš i to, kolik jsi na účet celkem vložil.</p>':''}<div class="tools" style="margin-top:14px"><span class="sp"></span><button type="button" class="b sm pri" data-sv-ed="">+ Přidat položku</button></div>
  <div class="scroll"><table class="stack"><thead><tr><th>Název</th><th>Kde</th><th>Typ</th><th class="r">Hodnota</th><th class="r">Vloženo</th><th class="r">Zhodnocení</th><th class="r">Úrok p.a.</th><th class="r">Výnos za rok</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
  <p class="hint">Hodnotu měň přímo v tabulce, každá změna se uloží i do historie pro graf.</p>
  <div class="grid2" style="margin-top:16px"><div><h3>Kde peníze jsou</h3><div class="bars">${bars(c.byPlace,0)}</div></div><div><h3>Do čeho jsou uložené</h3><div class="bars">${bars(c.byType,3)}</div></div></div>
@@ -969,7 +971,7 @@ $('#svf').addEventListener('submit',e=>{
  const inv=parseFloat($('#s-i').value),rate=parseFloat($('#s-r').value);
  commit(()=>{
   let x=svId?sav().find(y=>y.id===svId):null;
-  if(!x){x={id:uid(),hist:[]};(S.sav||(S.sav=[])).push(x)}
+  if(!x){x={id:uid(),hist:[]};(S.sav||(S.sav=[])).push(x);delete S.svOff}
   const ch=x.v!==v;
   Object.assign(x,{n:n.slice(0,80),place:$('#s-pl').value.trim().slice(0,60),type:$('#s-t').value,v,inv:inv>0?inv:0,rate:isNaN(rate)?null:rate,note:$('#s-note').value.trim().slice(0,120)});
   if(ch||!x.hist.length)svHist(x);
@@ -978,7 +980,7 @@ $('#svf').addEventListener('submit',e=>{
 });
 function svHist(x){const d=today();x.hist=(x.hist||[]).filter(h=>h.d!==d);x.hist.push({d,v:x.v});x.hist.sort((a,b)=>a.d.localeCompare(b.d));if(x.hist.length>400)x.hist=x.hist.slice(-400)}
 $('#s-x').addEventListener('click',closeSv);
-$('#s-del').addEventListener('click',e=>sure(e.currentTarget,()=>{commit(()=>{S.sav=sav().filter(y=>y.id!==svId)},'Položka smazána');closeSv()}));
+$('#s-del').addEventListener('click',e=>sure(e.currentTarget,()=>{commit(()=>{S.sav=sav().filter(y=>y.id!==svId);if(!S.sav.length)S.svOff=true},'Položka smazána');closeSv()}));
 let edId=null;
 const dlg=$('#dlg');
 function openTx(id){
@@ -1055,7 +1057,7 @@ document.addEventListener('click',e=>{
  else if(act==='restore'){
   let o;try{o=JSON.parse($('#inp').value)}catch{toast('Tohle nevypadá jako záloha z této aplikace',false);return}
   if(!o||!o.S||!Array.isArray(o.S.cats)||typeof o.M!=='object'){toast('Tohle nevypadá jako záloha z této aplikace',false);return}
-  sure(b,()=>{if(demo)endDemo();commit(()=>{S={cats:o.S.cats,rules:o.S.rules||[],open:o.S.open??null,...(o.S.pz?{pz:o.S.pz}:{}),sav:o.S.sav||[]};for(const k in M)delete M[k];for(const k in o.M)if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(o.M[k]))M[k]=o.M[k]},'Data obnovena ze zálohy')});
+  sure(b,()=>{if(demo)endDemo();commit(()=>{S={cats:o.S.cats,rules:o.S.rules||[],open:o.S.open??null,...(o.S.pz?{pz:o.S.pz}:{}),sav:svLoad(o.S,'o'),...(o.S.svOff?{svOff:true}:{})};for(const k in M)delete M[k];for(const k in o.M)if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(o.M[k]))M[k]=o.M[k]},'Data obnovena ze zálohy')});
  }
  else if(act==='wipe')sure(b,()=>{if(demo){endDemo();return}commit(()=>{for(const k in M)delete M[k];S=defS()},'Data profilu smazána')});
 });
@@ -1101,7 +1103,7 @@ function switchProf(p){
 function useLocal(){
  mode='local';let d=null;
  try{d=JSON.parse(localStorage.getItem(LS)||'null')}catch{}
- const rd=x=>x&&x.S&&Array.isArray(x.S.cats)?{S:{cats:x.S.cats,rules:x.S.rules||[],open:x.S.open??null,...(x.S.pz?{pz:x.S.pz}:{}),sav:x.S.sav||[]},M:x.M||{}}:null;
+ const rd=x=>x&&x.S&&Array.isArray(x.S.cats)?{S:{cats:x.S.cats,rules:x.S.rules||[],open:x.S.open??null,...(x.S.pz?{pz:x.S.pz}:{}),sav:svLoad(x.S,'o'),...(x.S.svOff?{svOff:true}:{})},M:x.M||{}}:null;
  const src=d&&d.v===2?{o:rd(d.o),f:rd(d.f)}:{o:rd(d),f:null};
  for(const p of['o','f']){
   const r=src[p]||{S:defS(p),M:{}};
@@ -1119,7 +1121,7 @@ function applySnap(snap){
   if(id==='settings')o[p].nS=x;else if(id.startsWith('m-')&&x&&Array.isArray(x.tx))o[p].nM[id.slice(2)]=clone(x.tx)}
  for(const p of['o','f']){
   const{nS,nM}=o[p],cur=p===prof;
-  const s=nS&&Array.isArray(nS.cats)&&nS.cats.length?{cats:clone(nS.cats),rules:clone(nS.rules||[]),open:nS.open??null,...(nS.pz?{pz:clone(nS.pz)}:{}),sav:clone(nS.sav||[])}:defS(p);
+  const s=nS&&Array.isArray(nS.cats)&&nS.cats.length?{cats:clone(nS.cats),rules:clone(nS.rules||[]),open:nS.open??null,...(nS.pz?{pz:clone(nS.pz)}:{}),sav:svLoad(nS,p),...(nS.svOff?{svOff:true}:{})}:defS(p);
   if(!cur&&!store[p])store[p]={S:defS(p),M:{},R:null,undo:[]};
   const D=cur?null:store[p];
   if(cur)R={S:s,M:nM};else D.R={S:s,M:nM};
