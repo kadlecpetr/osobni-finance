@@ -263,6 +263,13 @@ td:first-child{white-space:nowrap}
 .pzs input,.pzy{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px 9px;font-size:16px;color:var(--ink)}
 details.pzd{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
 details.pzd summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:34px}
+
+.sv-in{width:120px;border:1px solid var(--line);background:var(--soft);border-radius:7px;padding:5px 7px;font-size:14px;text-align:right;font-weight:600}
+.chart{width:100%;height:130px;display:block;margin:6px 0 2px}
+.chart polyline{fill:none;stroke:var(--co2);stroke-width:2;vector-effect:non-scaling-stroke}
+.chart polygon{fill:var(--co2);opacity:.1}
+.pj{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+@media(max-width:900px){.sv-in{min-height:40px;font-size:16px}}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -307,6 +314,26 @@ details.pzd summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:34
       <button type="button" class="b danger" id="f-del">Smazat</button>
       <span class="sp"></span>
       <button type="button" class="b" id="f-x">Zrušit</button>
+      <button type="submit" class="b pri">Uložit</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="svd">
+  <form id="svf">
+    <h2 id="svd-h">Nová položka spoření</h2>
+    <div class="fg">
+      <label class="w">Název<input type="text" id="s-n" maxlength="80" required placeholder="např. Spořicí účet, ETF S&amp;P 500"></label>
+      <label>Kde to je<input type="text" id="s-pl" list="s-pls" maxlength="60" placeholder="banka, broker…"><datalist id="s-pls"></datalist></label>
+      <label>Typ<select id="s-t"></select></label>
+      <label>Aktuální hodnota v Kč<input type="number" id="s-v" step="0.01" min="0" inputmode="decimal" required></label>
+      <label>Celkem vloženo v Kč<input type="number" id="s-i" step="0.01" min="0" inputmode="decimal" placeholder="nepovinné"></label>
+      <label>Úrok / výnos % ročně<input type="number" id="s-r" step="0.01" inputmode="decimal" placeholder="nepovinné"></label>
+      <label>Poznámka<input type="text" id="s-note" maxlength="120"></label>
+    </div>
+    <div class="acts">
+      <button type="button" class="b danger" id="s-del">Smazat</button>
+      <span class="sp"></span>
+      <button type="button" class="b" id="s-x">Zrušit</button>
       <button type="submit" class="b pri">Uložit</button>
     </div>
   </form>
@@ -408,7 +435,7 @@ const q={};
 const pdata=p=>p===prof?{S,M}:store[p];
 function bodyOf(p,id){
  const D=pdata(p);if(!D)return null;
- if(id==='settings')return{cats:D.S.cats,rules:D.S.rules,open:D.S.open,v:1};
+ if(id==='settings')return{cats:D.S.cats,rules:D.S.rules,open:D.S.open,pz:D.S.pz||null,sav:D.S.sav||[],v:1};
  const k=id.slice(2);return D.M[k]&&D.M[k].length?{tx:D.M[k]}:null;
 }
 function saveLocal(){
@@ -640,8 +667,9 @@ function renderInfo(){
   `<div class="k"><span>Zůstatek na účtu</span><b>${S.open==null?'—':esc(kc(k.bal))}</b><small>${S.open==null?'zadej počáteční zůstatek v Kategoriích':'k '+esc(endLab)}</small></div>`,
   `<button type="button" class="k" data-go="un"><span>Kontrolky</span><b class="${alarm?'warn':'pos'}">${alarm}</b><small>${k.un} ${k.un===1?'nezatříděná':'nezatříděných'}${k.over.length?' · přetaženo: '+esc(k.over.map(c=>c.n).join(', ')):''}</small></button>`
  ].join('');
+ const svx=prof==='o'?[['sporeni','Spoření',sav().length?tis(svCalc().tot):'']]:[];
  const pzx=prof==='o'?[['pausal','Paušální daň',(()=>{const r=pzCalc();return hasPzCat()?Math.round(r.pct)+' %':''})()]]:[];
- const P=[['platby','Platby',filtered().length],['rozpocty','Rozpočty',''],['vyvoj','Vývoj po měsících',months().length||''],['kategorie','Kategorie a pravidla',S.rules.length?S.rules.length+' pravidel':''],...pzx,['import','Import výpisu',''],['zaloha','Záloha','']];
+ const P=[['platby','Platby',filtered().length],['rozpocty','Rozpočty',''],['vyvoj','Vývoj po měsících',months().length||''],['kategorie','Kategorie a pravidla',S.rules.length?S.rules.length+' pravidel':''],...svx,...pzx,['import','Import výpisu',''],['zaloha','Záloha','']];
  $('#chips').innerHTML=P.map(([id,n,c])=>`<button type="button" role="tab" aria-selected="${ui.panel===id}" class="chip${ui.panel===id?' on':''}" data-p="${id}">${n}${c!==''?`<small>${esc(c)}</small>`:''}</button>`).join('');
 }
 function catOpts(withEmpty=true){
@@ -662,8 +690,41 @@ function pzCalc(){
  const band=sum<=z.lim[0]?0:sum<=z.lim[1]?1:sum<=z.lim[2]?2:3;
  return{z,y,mon,sum,top,pace,proj,reach,band,pct:top?sum/top*100:0,days,total};
 }
+const SAV_T=['Spořicí účet','Termínovaný vklad','Stavební spoření','Penzijní spoření','ETF / fondy','Akcie','Dluhopisy','Krypto','Zlato a komodity','Nemovitost','Hotovost','Jiné'];
+const SAV_C=['#2c5aa0','#d99be8','#9fe6c0','#f5c79c','#86d6ea','#d4ee9c','#f2a7b6','#9db0ee','#8f86e0','#cdd3de'];
+const sav=()=>S.sav||[];
+function svCalc(){
+ const it=sav();let tot=0,inv=0,vi=0,yr=0,vr=0;
+ for(const x of it){tot+=x.v||0;if(x.inv>0){inv+=x.inv;vi+=x.v||0}if(x.rate>0){yr+=(x.v||0)*x.rate/100;vr+=x.v||0}}
+ const gain=vi-inv,pct=inv>0?gain/inv*100:null,avg=vr>0?yr/vr*100:null;
+ const proj=n=>it.reduce((a,x)=>a+(x.v||0)*Math.pow(1+(x.rate>0?x.rate:0)/100,n),0);
+ const grp=f=>{const m={};for(const x of it){const k=f(x)||'Neuvedeno';m[k]=(m[k]||0)+(x.v||0)}return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+ const ds=[...new Set(it.flatMap(x=>(x.hist||[]).map(h=>h.d)))].sort();
+ const line=ds.map(d=>({d,v:it.reduce((a,x)=>{const h=(x.hist||[]).filter(h=>h.d<=d).pop();return a+(h?h.v:0)},0)}));
+ return{it,tot,inv,gain,pct,yr,avg,proj,byPlace:grp(x=>x.place),byType:grp(x=>x.type),line};
+}
+const fdate=d=>(+d.slice(8))+'. '+(+d.slice(5,7))+'. '+d.slice(0,4);
 const hasPzCat=()=>S.cats.some(c=>c.pz);
 const P={};
+P.sporeni=()=>{
+ const c=svCalc();
+ if(!c.it.length)return`<div class="empty"><h2>Tady budou tvoje našetřené peníze</h2><p>Přidej účty a investice, kde máš peníze: spořicí účet, termínovaný vklad, ETF, penzijko… U každé zadáš, kolik tam je, kolik jsi vložil a jaký má úrok. Aplikace spočítá zhodnocení a ukáže, kde všude peníze máš.</p><div class="btns"><button type="button" class="b pri" data-sv-ed="">Přidat první položku</button></div></div>`;
+ const bars=(list,off)=>list.map(([n,v],i)=>`<div class="bar"><span><span class="dot" style="background:${SAV_C[(i+off)%SAV_C.length]}"></span>${esc(n)}</span><div class="trk"><i style="width:${c.tot?v/c.tot*100:0}%;background:${SAV_C[(i+off)%SAV_C.length]}"></i></div><span class="num">${c.tot?Math.round(v/c.tot*100):0} % · ${esc(kc(v))}</span></div>`).join('');
+ const rows=c.it.slice().sort((a,b)=>(b.v||0)-(a.v||0)).map(x=>{const g=x.inv>0?x.v-x.inv:null,gp=x.inv>0?g/x.inv*100:null;return`<tr><td class="b">${esc(x.n)}${x.note?`<br><small class="mut">${esc(x.note)}</small>`:''}</td><td>${esc(x.place||'—')}</td><td>${esc(x.type||'—')}</td><td class="r"><input class="sv-in" type="number" step="0.01" min="0" inputmode="decimal" id="sv-${esc(x.id)}" data-sv-val="${esc(x.id)}" value="${x.v??0}" aria-label="Hodnota ${esc(x.n)}"></td><td class="r num">${x.inv>0?esc(kc(x.inv)):'—'}</td><td class="r num ${g==null?'':g>=0?'pos':'neg'}">${g==null?'—':esc(kcs(g))+' ('+gp.toFixed(1).replace('.',',')+' %)'}</td><td class="r">${x.rate>0?x.rate.toLocaleString('cs-CZ')+' %':'—'}</td><td class="r num">${x.rate>0?esc(kc(x.v*x.rate/100)):'—'}</td><td><button type="button" class="ed" data-sv-ed="${esc(x.id)}">Upravit</button></td></tr>`}).join('');
+ let ch='';
+ if(c.line.length>1){
+  const vs=c.line.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),rg=mx-mn||1,n=c.line.length;
+  const pts=c.line.map((p,i)=>`${(i/(n-1)*600).toFixed(1)},${(112-(p.v-mn)/rg*100).toFixed(1)}`).join(' ');
+  ch=`<h3 style="margin-top:20px">Vývoj celkové hodnoty</h3><svg class="chart" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Vývoj celkové hodnoty spoření"><polygon points="0,120 ${pts} 600,120"></polygon><polyline points="${pts}"></polyline></svg><div class="pzl"><span>${esc(fdate(c.line[0].d))} · ${esc(kc(c.line[0].v))}</span><span>${esc(fdate(c.line[n-1].d))} · ${esc(kc(c.line[n-1].v))}</span></div>`;
+ }else ch=`<p class="hint" style="margin-top:16px">Graf vývoje se objeví, jakmile hodnotu aspoň u jedné položky znovu aktualizuješ (třeba jednou za měsíc přímo v tabulce).</p>`;
+ return`<div class="kp"><div class="k"><span>Celkem našetřeno</span><b>${esc(kc(c.tot))}</b><small>${c.it.length} ${c.it.length===1?'položka':c.it.length<5?'položky':'položek'}</small></div><div class="k"><span>Vloženo</span><b>${c.inv?esc(kc(c.inv)):'—'}</b><small>${c.inv?'u položek s vyplněným vkladem':'zadej „vloženo“ u položek'}</small></div><div class="k"><span>Zhodnocení</span><b class="${c.pct==null?'':c.gain>=0?'pos':'neg'}">${c.pct==null?'—':esc(kcs(c.gain))}</b><small>${c.pct==null?'zatím nelze spočítat':c.pct.toFixed(1).replace('.',',')+' % z vložených'}</small></div><div class="k"><span>Očekávaný výnos za rok</span><b>${c.yr?esc(kc(c.yr)):'—'}</b><small>${c.avg!=null?'průměrně '+c.avg.toFixed(2).replace('.',',')+' % p.a.':'zadej úrok u položek'}</small></div></div>
+ <div class="tools" style="margin-top:14px"><span class="sp"></span><button type="button" class="b sm pri" data-sv-ed="">+ Přidat položku</button></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Název</th><th>Kde</th><th>Typ</th><th class="r">Hodnota</th><th class="r">Vloženo</th><th class="r">Zhodnocení</th><th class="r">Úrok p.a.</th><th class="r">Výnos za rok</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+ <p class="hint">Hodnotu měň přímo v tabulce, každá změna se uloží i do historie pro graf.</p>
+ <div class="grid2" style="margin-top:16px"><div><h3>Kde peníze jsou</h3><div class="bars">${bars(c.byPlace,0)}</div></div><div><h3>Do čeho jsou uložené</h3><div class="bars">${bars(c.byType,3)}</div></div></div>
+ ${ch}
+ <h3 style="margin-top:20px">Odhad bez dalších vkladů</h3><div class="pj">${[1,5,10].map(n=>`<div class="k"><span>Za ${n} ${n===1?'rok':n<5?'roky':'let'}</span><b>${esc(kc(c.proj(n)))}</b><small>${c.tot?'+ '+esc(kc(c.proj(n)-c.tot)):''}</small></div>`).join('')}</div><p class="hint">Složené úročení podle zadaných úroků, bez daní a poplatků. U investic je to jen orientační, výnosy nejsou zaručené.</p>`;
+};
 P.pausal=()=>{
  const r=pzCalc(),z=r.z,yrs=[...new Set([...Object.keys(M).map(k=>k.slice(0,4)),'2027',String(z.y)])].sort();
  const col=r.band>=3?'var(--neg)':r.pct>=80?'var(--warn)':'var(--co2)';
@@ -867,6 +928,36 @@ async function copy(txt){
 }
 
 /* ---------- dialog platby ---------- */
+let svId=null;
+const svd=$('#svd');
+function openSv(id){
+ svId=id||null;const x=id?sav().find(y=>y.id===id):null;
+ $('#svd-h').textContent=x?'Upravit položku':'Nová položka spoření';
+ $('#s-t').innerHTML=SAV_T.map(t=>`<option>${esc(t)}</option>`).join('');
+ $('#s-pls').innerHTML=[...new Set(sav().map(y=>y.place).filter(Boolean))].map(t=>`<option value="${esc(t)}">`).join('');
+ $('#s-n').value=x?x.n:'';$('#s-pl').value=x?x.place||'':'';$('#s-t').value=x?x.type||SAV_T[0]:SAV_T[0];
+ $('#s-v').value=x?x.v:'';$('#s-i').value=x&&x.inv>0?x.inv:'';$('#s-r').value=x&&x.rate!=null?x.rate:'';$('#s-note').value=x?x.note||'':'';
+ $('#s-del').hidden=!x;delete $('#s-del').dataset.sure;$('#s-del').textContent='Smazat';
+ if(svd.showModal)svd.showModal();else svd.setAttribute('open','');
+ setTimeout(()=>$('#s-n').focus(),30);
+}
+const closeSv=()=>{if(svd.close)svd.close();else svd.removeAttribute('open')};
+$('#svf').addEventListener('submit',e=>{
+ e.preventDefault();
+ const n=$('#s-n').value.trim(),v=Math.round((parseFloat($('#s-v').value)||0)*100)/100;if(!n)return;
+ const inv=parseFloat($('#s-i').value),rate=parseFloat($('#s-r').value);
+ commit(()=>{
+  let x=svId?sav().find(y=>y.id===svId):null;
+  if(!x){x={id:uid(),hist:[]};(S.sav||(S.sav=[])).push(x)}
+  const ch=x.v!==v;
+  Object.assign(x,{n:n.slice(0,80),place:$('#s-pl').value.trim().slice(0,60),type:$('#s-t').value,v,inv:inv>0?inv:0,rate:isNaN(rate)?null:rate,note:$('#s-note').value.trim().slice(0,120)});
+  if(ch||!x.hist.length)svHist(x);
+ },svId?'Položka upravena':'Položka přidána');
+ closeSv();
+});
+function svHist(x){const d=today();x.hist=(x.hist||[]).filter(h=>h.d!==d);x.hist.push({d,v:x.v});x.hist.sort((a,b)=>a.d.localeCompare(b.d));if(x.hist.length>400)x.hist=x.hist.slice(-400)}
+$('#s-x').addEventListener('click',closeSv);
+$('#s-del').addEventListener('click',e=>sure(e.currentTarget,()=>{commit(()=>{S.sav=sav().filter(y=>y.id!==svId)},'Položka smazána');closeSv()}));
 let edId=null;
 const dlg=$('#dlg');
 function openTx(id){
@@ -916,6 +1007,7 @@ document.addEventListener('click',e=>{
  if(d.subClear){ui.sub=null;render();return}
  if(d.p){ui.panel=d.p;render();return}
  if(d.ed){openTx(d.ed);return}
+ if(d.svEd!==undefined){openSv(d.svEd);return}
  if(d.go){
   if(d.go==='import'){ui.panel='import';render();$('#panel').scrollIntoView({behavior:'smooth',block:'start'})}
   else if(d.go==='new')openTx(null);
@@ -941,7 +1033,7 @@ document.addEventListener('click',e=>{
  else if(act==='restore'){
   let o;try{o=JSON.parse($('#inp').value)}catch{toast('Tohle nevypadá jako záloha z této aplikace',false);return}
   if(!o||!o.S||!Array.isArray(o.S.cats)||typeof o.M!=='object'){toast('Tohle nevypadá jako záloha z této aplikace',false);return}
-  sure(b,()=>{if(demo)endDemo();commit(()=>{S={cats:o.S.cats,rules:o.S.rules||[],open:o.S.open??null};for(const k in M)delete M[k];for(const k in o.M)if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(o.M[k]))M[k]=o.M[k]},'Data obnovena ze zálohy')});
+  sure(b,()=>{if(demo)endDemo();commit(()=>{S={cats:o.S.cats,rules:o.S.rules||[],open:o.S.open??null,...(o.S.pz?{pz:o.S.pz}:{}),sav:o.S.sav||[]};for(const k in M)delete M[k];for(const k in o.M)if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(o.M[k]))M[k]=o.M[k]},'Data obnovena ze zálohy')});
  }
  else if(act==='wipe')sure(b,()=>{if(demo){endDemo();return}commit(()=>{for(const k in M)delete M[k];S=defS()},'Data profilu smazána')});
 });
@@ -952,6 +1044,7 @@ document.addEventListener('change',e=>{
  if(el.id==='f-learn'){ui.learn=el.checked;return}
  if(el.id==='file')return readFile(el.files[0]);
  if(d.map!==undefined){imp.map[d.map]=+el.value;renderPanel();return}
+ if(d.svVal){const v=Math.max(0,Math.round((parseFloat(el.value)||0)*100)/100);commit(()=>{const x=sav().find(y=>y.id===d.svVal);if(x&&x.v!==v){x.v=v;svHist(x)}},'Hodnota aktualizována');return}
  if(d.pzc){commit(()=>{C[d.pzc].pz=el.checked},'_');return}
  if(d.pzy){commit(()=>{S.pz=Object.assign(pzs(),{y:+el.value})},'_');return}
  if(d.pz){const m=d.pz.match(/^(lim|pay)(\d)$/),v=Math.max(0,Math.round(parseFloat(el.value)||0));commit(()=>{const z=pzs();z[m[1]][+m[2]]=v;S.pz=z},'_');return}
@@ -986,7 +1079,7 @@ function switchProf(p){
 function useLocal(){
  mode='local';let d=null;
  try{d=JSON.parse(localStorage.getItem(LS)||'null')}catch{}
- const rd=x=>x&&x.S&&Array.isArray(x.S.cats)?{S:{cats:x.S.cats,rules:x.S.rules||[],open:x.S.open??null},M:x.M||{}}:null;
+ const rd=x=>x&&x.S&&Array.isArray(x.S.cats)?{S:{cats:x.S.cats,rules:x.S.rules||[],open:x.S.open??null,...(x.S.pz?{pz:x.S.pz}:{}),sav:x.S.sav||[]},M:x.M||{}}:null;
  const src=d&&d.v===2?{o:rd(d.o),f:rd(d.f)}:{o:rd(d),f:null};
  for(const p of['o','f']){
   const r=src[p]||{S:defS(p),M:{}};
@@ -1004,7 +1097,7 @@ function applySnap(snap){
   if(id==='settings')o[p].nS=x;else if(id.startsWith('m-')&&x&&Array.isArray(x.tx))o[p].nM[id.slice(2)]=clone(x.tx)}
  for(const p of['o','f']){
   const{nS,nM}=o[p],cur=p===prof;
-  const s=nS&&Array.isArray(nS.cats)&&nS.cats.length?{cats:clone(nS.cats),rules:clone(nS.rules||[]),open:nS.open??null}:defS(p);
+  const s=nS&&Array.isArray(nS.cats)&&nS.cats.length?{cats:clone(nS.cats),rules:clone(nS.rules||[]),open:nS.open??null,...(nS.pz?{pz:clone(nS.pz)}:{}),sav:clone(nS.sav||[])}:defS(p);
   if(!cur&&!store[p])store[p]={S:defS(p),M:{},R:null,undo:[]};
   const D=cur?null:store[p];
   if(cur)R={S:s,M:nM};else D.R={S:s,M:nM};
