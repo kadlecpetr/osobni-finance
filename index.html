@@ -336,6 +336,21 @@ h3{font-size:13px;font-weight:600;margin:2px 0 8px}
  .f{gap:6px;margin-top:6px}
  #q{width:min(300px,100%)}
 }
+#tabs{overflow:visible;flex:0 0 auto}
+#tabs .mn{min-height:34px;padding:0 10px}
+#tabs .mnm{min-width:130px}
+#tabs .mn:disabled{opacity:.35;cursor:default}
+#mpop{position:fixed;z-index:40;width:250px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0002;padding:10px}
+.mp-y{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.mp-y button,.mp-g button,.mp-f button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;min-height:32px;font-size:12px;padding:0 10px}
+.mp-y button{border:0;font-size:16px;min-width:32px}
+.mp-g{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0}
+.mp-g button{color:var(--mut)}
+.mp-g button.has{color:var(--ink);font-weight:600}
+.mp-g button:disabled{opacity:.3}
+.mp-g button.on,.mp-f button.on{background:var(--co);border-color:var(--co);color:#fff}
+.mp-f{display:flex;gap:6px}.mp-f button{flex:1}
+@media(max-width:900px){#tabs .mn,.mp-g button,.mp-f button{min-height:40px}}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -405,6 +420,7 @@ h3{font-size:13px;font-weight:600;margin:2px 0 8px}
     </div>
   </form>
 </dialog>
+<div id="mpop" hidden role="dialog" aria-label="Výběr období"><div class="mp-y"><button type="button" data-py="-1" aria-label="Předchozí rok">‹</button><b id="mp-yl"></b><button type="button" data-py="1" aria-label="Další rok">›</button></div><div class="mp-g" id="mp-g"></div><div class="mp-f" id="mp-f"></div></div>
 <div id="toast" hidden role="status"><span id="toast-t"></span><button type="button" id="toast-u">Zpět</button></div>
 
 <script>
@@ -424,7 +440,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+
 const clone=o=>JSON.parse(JSON.stringify(o));
 const plat=n=>n===1?'platba':n>=2&&n<=4?'platby':'plateb';
 const mname=k=>cap(MES[+k.slice(5,7)-1])+' '+k.slice(0,4);
-const dlab=d=>(+d.slice(8,10))+'. '+(+d.slice(5,7))+'.'+(ui.m==='all'?' '+d.slice(2,4):'');
+const dlab=d=>(+d.slice(8,10))+'. '+(+d.slice(5,7))+'.'+(isR()?' '+d.slice(2,4):'');
 
 /* ---------- výchozí kategorie ---------- */
 const DEF=[
@@ -489,8 +505,31 @@ const tops=()=>S.cats.filter(c=>!c.par).sort((a,b)=>(b.id==='pzd')-(a.id==='pzd'
 const subsOf=id=>S.cats.filter(c=>c.par===id);
 const catName=id=>{const c=C[id];if(!c)return'';const p=c.par&&C[c.par];return p?p.n+' › '+c.n:c.n};
 const months=()=>Object.keys(M).filter(k=>M[k]&&M[k].length).sort();
-const per=()=>ui.m==='all'?months().flatMap(k=>M[k]):(M[ui.m]||[]);
-const nMon=()=>ui.m==='all'?Math.max(1,months().length):1;
+const isR=()=>ui.m==='all'||String(ui.m).length===4;
+const inR=k=>ui.m==='all'||(String(ui.m).length===4&&k.startsWith(ui.m));
+const per=()=>isR()?months().filter(inR).flatMap(k=>M[k]):(M[ui.m]||[]);
+const nMon=()=>isR()?Math.max(1,months().filter(inR).length):1;
+const minM=()=>{const f=months()[0];return f&&f<START.slice(0,7)?f:START.slice(0,7)};
+const maxM=()=>{const l=months().slice(-1)[0]||'',n=today().slice(0,7),m=l>n?l:n;return m<START.slice(0,7)?START.slice(0,7):m};
+const mLabel=()=>ui.m==='all'?'Celé období':String(ui.m).length===4?'Rok '+ui.m:cap(MES[+ui.m.slice(5,7)-1])+' '+ui.m.slice(0,4);
+let pyr=0;
+function step(dir){
+ const c=ui.m;if(c==='all')return;
+ if(c.length===4){const y=+c+dir;if(y<+minM().slice(0,4)||y>+maxM().slice(0,4))return;ui.m=String(y)}
+ else{let[y,m]=c.split('-').map(Number);m+=dir;if(m<1){m=12;y--}if(m>12){m=1;y++}const k=y+'-'+pad(m);if(k<minM()||k>maxM())return;ui.m=k}
+ ui.lim=150;render();
+}
+function fillPop(){
+ const has=new Set(months()),sh=['led','úno','bře','dub','kvě','čvn','čvc','srp','zář','říj','lis','pro'];
+ $('#mp-yl').textContent=pyr;
+ $('#mp-g').innerHTML=sh.map((n,i)=>{const k=pyr+'-'+pad(i+1),off=k<minM()||k>maxM();return`<button type="button" data-m="${k}" class="${ui.m===k?'on':''}${has.has(k)?' has':''}"${off?' disabled':''}>${n}</button>`}).join('');
+ $('#mp-f').innerHTML=`<button type="button" data-m="${pyr}" class="${ui.m===String(pyr)?'on':''}">Celý rok ${pyr}</button><button type="button" data-m="all" class="${ui.m==='all'?'on':''}">Celé období</button>`;
+}
+function togglePop(btn){
+ const pop=$('#mpop');if(!pop.hidden){pop.hidden=true;return}
+ pyr=ui.m==='all'?+defM().slice(0,4):+String(ui.m).slice(0,4);fillPop();pop.hidden=false;
+ const r=btn.getBoundingClientRect();pop.style.top=(r.bottom+6)+'px';pop.style.left=Math.max(8,Math.min(r.left,innerWidth-pop.offsetWidth-8))+'px';
+}
 const allTx=()=>Object.values(M).flat();
 
 /* ---------- pravidla ---------- */
@@ -662,7 +701,7 @@ function filtered(){
 function kpis(){
  const l=per();let inc=0,out=0,sav=0,ni=0,no=0,ns=0,un=0;
  for(const t of l){const y=typ(t);if(!cid(t))un++;if(y==='p'){inc+=t.a;ni++}else if(y==='v'){out-=t.a;no++}else if(y==='s'){sav-=t.a;ns++}}
- const end=ui.m==='all'?'9999-99':ui.m;
+ const end=ui.m==='all'?'9999-99':isR()?ui.m+'-12':ui.m;
  const bal=(S.open||0)+allTx().filter(t=>t.d.slice(0,7)<=end).reduce((s,t)=>s+t.a,0);
  const a=agg(l),over=tops().filter(c=>c.b>0&&(a.top[c.id]?.v||0)>c.b*nMon());
  return{inc,out,sav,ni,no,ns,un,bal,over};
@@ -684,7 +723,7 @@ function renderMap(){
  const a=agg(per());
  if(!a.n){el.innerHTML=`<div class="empty"><h2>V tomhle období zatím nejsou žádné výdaje</h2><p>Vyber jiný měsíc nahoře nebo přidej platbu.</p></div>`;return}
  const t2=Object.keys(a.top).sort((x,y)=>((y==='pzd')-(x==='pzd'))||(a.top[y].v-a.top[x].v));
- const per1=ui.m==='all'?'za celé období':'za '+MES[+ui.m.slice(5,7)-1];
+ const per1=ui.m==='all'?'za celé období':isR()?'za rok '+ui.m:'za '+MES[+ui.m.slice(5,7)-1];
  let h=`<div class="row r1"><div class="lab">Celkem<b>${esc(tis(a.tot))}</b></div><div class="tiles">${tile('data-all','all','Kam šly peníze '+per1,'#a9b4f5',a.tot,a.n,!ui.sel)}</div></div>`;
  h+=`<div class="row r2"><div class="lab">Kategorie<b>${t2.length}</b></div><div class="tiles${ui.sel?' dim':''}">${t2.map(id=>{
   const c=C[id],x=a.top[id];let bd='';
@@ -705,10 +744,9 @@ function renderMap(){
 function renderTabs(){
  $('#prof').innerHTML=['o','s','f'].map(p=>{const on=p==='s'?ui.sv:(prof===p&&!ui.sv);return`<button type="button" role="tab" aria-selected="${on}" data-prof="${p}" class="${on?'on':''}">${p==='s'?'Spoření':PN[p]}</button>`}).join('');
  document.body.dataset.prof=prof;
- const ms=months();if(!ms.length)ms.push(ui.m||defM());
- const yrs=new Set(ms.map(k=>k.slice(0,4))).size>1;
- $('#tabs').innerHTML=ms.map(k=>`<button type="button" data-m="${k}" class="${ui.m===k?'on':''}">${esc(cap(MES[+k.slice(5,7)-1])+(yrs?' '+k.slice(2,4):''))}</button>`).join('')+(ms.length>1?`<button type="button" data-m="all" class="${ui.m==='all'?'on':''}">Celé období</button>`:'');
- const on=$('#tabs .on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
+ $('#mpop').hidden=true;
+ const c=ui.m||defM(),dis=d=>{if(c==='all')return true;if(String(c).length===4){const y=+c+d;return y<+minM().slice(0,4)||y>+maxM().slice(0,4)}let[y,m]=c.split('-').map(Number);m+=d;if(m<1){m=12;y--}if(m>12){m=1;y++}const k=y+'-'+pad(m);return k<minM()||k>maxM()};
+ $('#tabs').innerHTML=`<button type="button" class="mn" data-mn="-1" aria-label="Předchozí období"${dis(-1)?' disabled':''}>‹</button><button type="button" class="mn mnm on" id="mname" data-mp="1" aria-haspopup="true">${esc(mLabel())} ▾</button><button type="button" class="mn" data-mn="1" aria-label="Další období"${dis(1)?' disabled':''}>›</button>`;
 }
 function renderBanner(){
  const b=$('#banner');
@@ -724,10 +762,10 @@ function renderInfo(){
   const sc=ui.sub?(ui.sub.endsWith('~')?'jiné':C[ui.sub]?.n):'';
   let bud='';if(c&&c.b>0&&!ui.sub){const lim=c.b*nMon();bud=` · rozpočet ${esc(kc(lim))} (${Math.round(v/lim*100)} %)`}
   cr=`<button type="button" class="pill${c?' c':''}" data-sub-clear="1" style="${c?'background:'+esc(c.col):''}">${esc(nameOf(ui.sel))}</button>${sc?`<span>›</span><span class="pill c" style="background:var(--soft);color:var(--ink)">${esc(sc)}</span>`:''}<span>${esc(kc(v))} · ${f.length} ${plat(f.length)}${bud}</span><button type="button" class="x" data-all="1">× Zrušit výběr</button>`;
- }else cr=`<span class="pill">${ui.m==='all'?'Celé období':esc(mname(ui.m||defM()))}</span><span>${l.length} ${plat(l.length)}</span>`;
+ }else cr=`<span class="pill">${isR()?esc(mLabel()):esc(mname(ui.m||defM()))}</span><span>${l.length} ${plat(l.length)}</span>`;
  $('#crumb').innerHTML=cr;
  const left=k.inc-k.out-k.sav,rate=k.inc>0?Math.round((left+k.sav)/k.inc*100):null;
- const endLab=ui.m==='all'?'dnes':(()=>{const[y,m]=ui.m.split('-').map(Number);const ld=new Date(y,m,0).getDate();return ui.m===today().slice(0,7)?'dnes':ld+'. '+m+'.'})();
+ const endLab=isR()?(ui.m==='all'||ui.m===today().slice(0,4)?'dnes':'31. 12.'):(()=>{const[y,m]=ui.m.split('-').map(Number);const ld=new Date(y,m,0).getDate();return ui.m===today().slice(0,7)?'dnes':ld+'. '+m+'.'})();
  const alarm=k.un+k.over.length;
  {const fl=$('#flow');
   if(prof==='o'&&!ui.sv&&(k.inc>0||k.out>0||k.sav>0)){
@@ -736,7 +774,7 @@ function renderInfo(){
   }else fl.innerHTML='';}
  $('#kpi').innerHTML=[
   `<div class="k"><span>Příjmy</span><b class="pos">${esc(kc(k.inc))}</b><small>${k.ni} ${plat(k.ni)}</small></div>`,
-  `<div class="k"><span>Výdaje</span><b>${esc(kc(k.out))}</b><small>${k.no} ${plat(k.no)}${ui.m!=='all'&&k.out?' · '+esc(kc(k.out/Math.max(1,ui.m===today().slice(0,7)?new Date().getDate():new Date(+ui.m.slice(0,4),+ui.m.slice(5,7),0).getDate())))+' za den':''}</small></div>`,
+  `<div class="k"><span>Výdaje</span><b>${esc(kc(k.out))}</b><small>${k.no} ${plat(k.no)}${!isR()&&k.out?' · '+esc(kc(k.out/Math.max(1,ui.m===today().slice(0,7)?new Date().getDate():new Date(+ui.m.slice(0,4),+ui.m.slice(5,7),0).getDate())))+' za den':''}</small></div>`,
   `<div class="k"><span>${prof==='f'?'Rezervy a investice':'Spoření a investice'}</span><b>${esc(kc(k.sav))}</b><small>${k.ns} ${plat(k.ns)}</small></div>`,
   `<div class="k"><span>${prof==='f'?'Hospodářský výsledek':'Zbývá z příjmů'}</span><b>${esc(kc(left))}</b><small>${rate==null?'zatím bez příjmů':prof==='f'?'příjmy − výdaje · marže '+rate+' %':'odloženo '+rate+' % příjmů (spoření + zbytek)'}</small></div>`,
   `<div class="k"><span>Zůstatek na účtu</span><b>${S.open==null?'—':esc(kc(k.bal))}</b><small>${S.open==null?'zadej počáteční zůstatek v Kategoriích':'k '+esc(endLab)}</small></div>`,
@@ -889,7 +927,7 @@ P.zaloha=()=>`<div class="grid2"><div><h3>Uložit zálohu</h3><p class="hint">Zk
 <div><h3>Obnovit ze zálohy</h3><p class="hint">Vlož text zálohy. Současná data se nahradí.</p><textarea id="inp" placeholder="Sem vlož zálohu…" aria-label="Záloha k obnovení"></textarea><div class="f"><button type="button" class="b" data-act="restore">Obnovit</button><span class="sp"></span><button type="button" class="b danger" data-act="wipe">Smazat data profilu</button></div></div></div>`;
 function renderPanel(){$('#panel').innerHTML=(ui.sv?P.sporeni:(P[ui.panel]||P.platby))()}
 function render(){
- if(!ui.m||(ui.m!=='all'&&!M[ui.m]&&months().length))ui.m=defM();
+ if(!ui.m||(!isR()&&(ui.m<minM()||ui.m>maxM())))ui.m=defM();
  if(ui.m==='all'&&months().length<2)ui.m=defM();
  if(ui.sel&&ui.sel!=='_nez'&&!C[ui.sel])ui.sel=ui.sub=null;
  if(prof!=='o')ui.sv=false;
@@ -1099,8 +1137,12 @@ $('#toast-u').addEventListener('click',()=>{$('#toast').hidden=true;doUndo()});
 
 /* ---------- události ---------- */
 document.addEventListener('click',e=>{
+ if(!e.target.closest('#mpop,#mname'))$('#mpop').hidden=true;
  const b=e.target.closest('button,[data-m]');if(!b)return;
  const d=b.dataset;
+ if(d.mn){step(+d.mn);return}
+ if(d.mp){togglePop(b);return}
+ if(d.py){pyr+=+d.py;fillPop();return}
  if(b.id==='b-add'){if(ui.sv)openSv(null);else openTx(null);return}
  if(d.prof){if(d.prof==='s'){if(prof!=='o')switchProf('o');ui.sv=true;render();return}ui.sv=false;if(d.prof===prof)render();else switchProf(d.prof);return}
  if(d.m){ui.m=d.m;ui.lim=150;if(ui.panel==='vyvoj')ui.panel='platby';render();return}
@@ -1169,6 +1211,16 @@ $('#q').addEventListener('keydown',e=>{
 document.addEventListener('dragover',e=>{const z=e.target.closest&&e.target.closest('#drop');if(z){e.preventDefault();z.classList.add('ov')}});
 document.addEventListener('dragleave',e=>{const z=e.target.closest&&e.target.closest('#drop');if(z)z.classList.remove('ov')});
 document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('#drop');if(z){e.preventDefault();readFile(e.dataTransfer.files[0])}});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+ if(e.target.closest&&e.target.closest('input,select,textarea,dialog'))return;
+ if(document.querySelector('dialog[open]')||ui.sv)return;
+ step(e.key==='ArrowLeft'?-1:1);
+});
+{let sx=0,sy=0;
+ document.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});
+ document.addEventListener('touchend',e=>{if(ui.sv||!e.target.closest||!e.target.closest('#flow,#kpi,#crumb'))return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>70&&Math.abs(dy)<40)step(dx>0?-1:1)},{passive:true});
+}
 addEventListener('claude:export',e=>e.detail.setRows('#list',filtered().map(t=>({Datum:t.d,Protistrana:t.p,'Zatřídění':catName(cid(t))||'nezatříděno','Částka':kc2(t.a),'Zpráva':t.m}))));
 
 /* ---------- načtení dat ---------- */
