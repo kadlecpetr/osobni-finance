@@ -370,6 +370,8 @@ let ui={m:null,sel:null,sub:null,panel:'platby',q:'',un:false,lim:150,learn:true
 let store={o:null,f:{S:defS('f'),M:{},R:{S:defS('f'),M:{}},undo:[]}},want=null;
 let mode='load',demo=false,db=null,base='',loaded=false,imp=null,undo=[],pend=false;
 const LS='moje-finance-v1';
+const START='2027-01-01';
+const defM=()=>months().slice(-1)[0]||(today()<START?START.slice(0,7):today().slice(0,7));
 const PN={o:'Osobní IČO',f:'Redefine Living s.r.o.'};
 
 const reidx=()=>{C={};S.cats.forEach(c=>C[c.id]=c)};
@@ -520,7 +522,7 @@ function sample(){
  return{S:s,M:out};
 }
 function startDemo(){const d=sample();demo=true;S=d.S;M=d.M;undo=[];reidx();ui.m=months().slice(-1)[0];ui.sel=ui.sub=null;ui.panel='platby';render()}
-function endDemo(){demo=false;S=clone(R.S);M=clone(R.M);undo=[];reidx();ui.m=months().slice(-1)[0]||today().slice(0,7);ui.sel=ui.sub=null;render()}
+function endDemo(){demo=false;S=clone(R.S);M=clone(R.M);undo=[];reidx();ui.m=defM();ui.sel=ui.sub=null;render()}
 
 /* ---------- výpočty ---------- */
 function agg(list){
@@ -597,7 +599,7 @@ function renderMap(){
 function renderTabs(){
  $('#prof').innerHTML=['o','f'].map(p=>`<button type="button" role="tab" aria-selected="${prof===p}" data-prof="${p}" class="${prof===p?'on':''}">${PN[p]}</button>`).join('');
  document.body.dataset.prof=prof;
- const ms=months();if(!ms.length)ms.push(ui.m||today().slice(0,7));
+ const ms=months();if(!ms.length)ms.push(ui.m||defM());
  const yrs=new Set(ms.map(k=>k.slice(0,4))).size>1;
  $('#tabs').innerHTML=ms.map(k=>`<button type="button" data-m="${k}" class="${ui.m===k?'on':''}">${esc(cap(MES[+k.slice(5,7)-1])+(yrs?' '+k.slice(2,4):''))}</button>`).join('')+(ms.length>1?`<button type="button" data-m="all" class="${ui.m==='all'?'on':''}">Celé období</button>`:'');
  const on=$('#tabs .on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -616,7 +618,7 @@ function renderInfo(){
   const sc=ui.sub?(ui.sub.endsWith('~')?'jiné':C[ui.sub]?.n):'';
   let bud='';if(c&&c.b>0&&!ui.sub){const lim=c.b*nMon();bud=` · rozpočet ${esc(kc(lim))} (${Math.round(v/lim*100)} %)`}
   cr=`<button type="button" class="pill${c?' c':''}" data-sub-clear="1" style="${c?'background:'+esc(c.col):''}">${esc(nameOf(ui.sel))}</button>${sc?`<span>›</span><span class="pill c" style="background:var(--soft);color:var(--ink)">${esc(sc)}</span>`:''}<span>${esc(kc(v))} · ${f.length} ${plat(f.length)}${bud}</span><button type="button" class="x" data-all="1">× Zrušit výběr</button>`;
- }else cr=`<span class="pill">${ui.m==='all'?'Celé období':esc(mname(ui.m||today().slice(0,7)))}</span><span>${l.length} ${plat(l.length)} · klik na dlaždici nahoře zúží přehled na jednu kategorii</span>`;
+ }else cr=`<span class="pill">${ui.m==='all'?'Celé období':esc(mname(ui.m||defM()))}</span><span>${l.length} ${plat(l.length)} · klik na dlaždici nahoře zúží přehled na jednu kategorii</span>`;
  $('#crumb').innerHTML=cr;
  const left=k.inc-k.out-k.sav,rate=k.inc>0?Math.round((left+k.sav)/k.inc*100):null;
  const endLab=ui.m==='all'?'dnes':(()=>{const[y,m]=ui.m.split('-').map(Number);const ld=new Date(y,m,0).getDate();return ui.m===today().slice(0,7)?'dnes':ld+'. '+m+'.'})();
@@ -704,12 +706,12 @@ P.kategorie=()=>{
  <h3 style="margin-top:22px">Počáteční zůstatek</h3><p class="hint">Kolik bylo na účtu před první platbou v aplikaci. Z toho se počítá zůstatek.</p><div class="f"><input type="number" id="open" step="0.01" inputmode="decimal" value="${S.open??''}" placeholder="např. 25000" aria-label="Počáteční zůstatek"><button type="button" class="b sm" data-act="open">Uložit</button></div></div></div>`;
 };
 P.import=()=>{
- if(!imp)return`<label class="drop" id="drop"><b>Přetáhni sem výpis z banky</b>nebo klikni a vyber soubor CSV<input type="file" id="file" accept=".csv,.txt,text/csv"></label><p class="hint">V internetovém bankovnictví najdi u pohybů na účtu export do CSV (umí ho většina českých bank). Sloupce s datem, částkou, protistranou a zprávou se rozpoznají samy, jinak je vybereš ručně. Platby, které už v aplikaci jsou, se podruhé nepřidají.</p>`;
+ if(!imp)return`<label class="drop" id="drop"><b>Přetáhni sem výpis z banky</b>nebo klikni a vyber soubor CSV<input type="file" id="file" accept=".csv,.txt,text/csv"></label><p class="hint">V internetovém bankovnictví najdi u pohybů na účtu export do CSV (umí ho většina českých bank). Sloupce s datem, částkou, protistranou a zprávou se rozpoznají samy, jinak je vybereš ručně. Platby, které už v aplikaci jsou, se podruhé nepřidají. Platby před 1. 1. 2027 se přeskočí, evidence začíná tímto datem.</p>`;
  const H=imp.head,sel=(f,l,opt)=>`<label>${l}<select id="imp-${f}" data-map="${f}"><option value="-1">${opt?'— nepoužít —':'— vyber —'}</option>${H.map((h,i)=>`<option value="${i}"${imp.map[f]===i?' selected':''}>${esc(h||'sloupec '+(i+1))}</option>`).join('')}</select></label>`;
  const r=impCalc();
  const pv=r.fresh.slice(0,8).map(t=>`<tr><td>${esc(t.d.split('-').reverse().join('. '))}</td><td class="b">${esc(t.p)}</td><td class="r num ${t.a>0?'pos':''}">${esc(kc2(t.a))}</td><td class="mut">${esc(t.m)}</td><td>${esc(catName(ruleCat(t))||'—')}</td></tr>`).join('');
  return`<p class="stats"><span>Soubor <b>${esc(imp.name)}</b></span><span>${imp.rows.length} řádků</span></p><div class="imp">${sel('d','Datum')}${sel('a','Částka (nebo příjem)')}${sel('o','Výdaj, je-li zvlášť',1)}${sel('p','Protistrana',1)}${sel('p2','Číslo účtu protistrany',1)}${sel('m','Zpráva',1)}${sel('m2','Poznámka',1)}</div>
- <p class="stats"><span class="pos"><b>${r.fresh.length}</b> nových plateb</span><span>${r.dup} už v aplikaci je</span>${r.bad?`<span class="warn">${r.bad} řádků nejde přečíst</span>`:''}</p>
+ <p class="stats"><span class="pos"><b>${r.fresh.length}</b> nových plateb</span><span>${r.dup} už v aplikaci je</span>${r.old?`<span class="warn">${r.old} před 1. 1. 2027 přeskočeno</span>`:''}${r.bad?`<span class="warn">${r.bad} řádků nejde přečíst</span>`:''}</p>
  ${pv?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Protistrana</th><th class="r">Částka</th><th>Zpráva</th><th>Kategorie podle pravidel</th></tr></thead><tbody>${pv}</tbody></table></div>`:''}
  <div class="f"><button type="button" class="b pri" data-act="doimp"${r.fresh.length?'':' disabled'}>Importovat ${r.fresh.length} ${plat(r.fresh.length)}</button><button type="button" class="b" data-act="noimp">Zrušit</button></div>`;
 };
@@ -717,8 +719,8 @@ P.zaloha=()=>`<div class="grid2"><div><h3>Uložit zálohu</h3><p class="hint">Zk
 <div><h3>Obnovit ze zálohy</h3><p class="hint">Vlož text zálohy. Současná data se nahradí.</p><textarea id="inp" placeholder="Sem vlož zálohu…" aria-label="Záloha k obnovení"></textarea><div class="f"><button type="button" class="b" data-act="restore">Obnovit</button><span class="sp"></span><button type="button" class="b danger" data-act="wipe">Smazat data profilu</button></div></div></div>`;
 function renderPanel(){$('#panel').innerHTML=(P[ui.panel]||P.platby)()}
 function render(){
- if(!ui.m||(ui.m!=='all'&&!M[ui.m]&&months().length))ui.m=months().slice(-1)[0]||today().slice(0,7);
- if(ui.m==='all'&&months().length<2)ui.m=months().slice(-1)[0]||today().slice(0,7);
+ if(!ui.m||(ui.m!=='all'&&!M[ui.m]&&months().length))ui.m=defM();
+ if(ui.m==='all'&&months().length<2)ui.m=defM();
  if(ui.sel&&ui.sel!=='_nez'&&!C[ui.sel])ui.sel=ui.sub=null;
  renderTabs();renderBanner();renderMap();renderInfo();renderPanel();pend=false;
 }
@@ -788,10 +790,10 @@ function rowTx(r,mp){
 const tkey=t=>t.d+'|'+t.a+'|'+norm(t.p)+'|'+norm(t.m);
 function impCalc(){
  const ex={};for(const t of allTx()){const k=tkey(t);ex[k]=(ex[k]||0)+1}
- const fresh=[];let dup=0,bad=0;
- if(imp.map.d<0||imp.map.a<0)return{fresh,dup,bad:imp.rows.length};
- for(const r of imp.rows){const t=rowTx(r,imp.map);if(!t){bad++;continue}const k=tkey(t);if(ex[k]){ex[k]--;dup++}else fresh.push(t)}
- return{fresh,dup,bad};
+ const fresh=[];let dup=0,bad=0,old=0;
+ if(imp.map.d<0||imp.map.a<0)return{fresh,dup,bad:imp.rows.length,old};
+ for(const r of imp.rows){const t=rowTx(r,imp.map);if(!t){bad++;continue}if(t.d<START){old++;continue}const k=tkey(t);if(ex[k]){ex[k]--;dup++}else fresh.push(t)}
+ return{fresh,dup,bad,old};
 }
 async function readFile(file){
  if(!file)return;
@@ -983,7 +985,7 @@ function useLocal(){
   else store[p]={S:clone(r.S),M:clone(r.M),R:clone(r),undo:[]};
  }
  reidx();
- if(!demo&&!Object.keys(R.M).length&&!Object.keys(store.f.M).length){startDemo();setStat('Ukázka');return}
+ if(!demo&&!months().length)ui.panel='import';
  setStat('Uloženo v tomto prohlížeči');render();afterLoad();
 }
 function afterLoad(){if(want&&want!==prof){const w=want;want=null;switchProf(w)}want=null}
