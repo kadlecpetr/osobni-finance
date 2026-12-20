@@ -280,6 +280,42 @@ details.pzd summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:34
 .fbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--soft);margin:10px 0 14px}
 .fbar u{display:block;text-decoration:none}
 #flow:empty{display:none}
+/* ---- minimalisticky: menší a přehlednější texty ---- */
+body{font-size:12px}
+.srch small{display:none}
+.card{border-color:transparent;padding:14px 16px}
+main{gap:12px}
+.k{border-color:var(--line);padding:10px 14px}
+.k span{font-size:10px;letter-spacing:.06em}
+.k b{font-size:clamp(17px,1.5vw,20px);font-weight:600;margin:3px 0 1px}
+.k small{font-size:11px}
+.fl b{font-size:15px;font-weight:600}
+.fl span{font-size:10px}
+th{font-size:10px;text-transform:uppercase;letter-spacing:.05em;font-weight:500;padding:6px 8px}
+td{font-size:12px;padding:5px 8px}
+td.b{font-weight:500}
+.num{font-weight:500}
+.t .n{font-weight:500;font-size:12px}
+.t .v{font-size:10px;opacity:.75}
+.t .bd{font-size:10px;font-weight:500}
+.lab{font-size:10px;text-transform:uppercase;letter-spacing:.05em}
+.lab b{font-size:12px;font-weight:600;text-transform:none;letter-spacing:0}
+.hint{font-size:11px;color:var(--mut);margin:2px 0 8px}
+h3{font-size:13px;font-weight:600;margin:2px 0 8px}
+.chip{font-size:12px;font-weight:500;min-height:30px;padding:0 11px}
+.chip small{font-size:10px}
+.pill{font-size:12px;padding:3px 11px;font-weight:600}
+.crumb{font-size:11px;margin-bottom:10px}
+#banner{font-size:11px}
+.empty h2{font-size:18px;font-weight:600}
+.empty p{font-size:12px}
+.bar{font-size:12px}
+.mrow{font-size:12px}
+.flow .fl b{font-size:15px}
+.sv-in{font-size:12px;font-weight:500;width:100px}
+.pzl{font-size:10px}
+.tools{font-size:12px}
+@media(max-width:900px){body{font-size:13px}.k b{font-size:20px}td{font-size:13px}.hint{font-size:12px}.sv-in{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -667,7 +703,7 @@ function renderInfo(){
   const sc=ui.sub?(ui.sub.endsWith('~')?'jiné':C[ui.sub]?.n):'';
   let bud='';if(c&&c.b>0&&!ui.sub){const lim=c.b*nMon();bud=` · rozpočet ${esc(kc(lim))} (${Math.round(v/lim*100)} %)`}
   cr=`<button type="button" class="pill${c?' c':''}" data-sub-clear="1" style="${c?'background:'+esc(c.col):''}">${esc(nameOf(ui.sel))}</button>${sc?`<span>›</span><span class="pill c" style="background:var(--soft);color:var(--ink)">${esc(sc)}</span>`:''}<span>${esc(kc(v))} · ${f.length} ${plat(f.length)}${bud}</span><button type="button" class="x" data-all="1">× Zrušit výběr</button>`;
- }else cr=`<span class="pill">${ui.m==='all'?'Celé období':esc(mname(ui.m||defM()))}</span><span>${l.length} ${plat(l.length)} · klik na dlaždici nahoře zúží přehled na jednu kategorii</span>`;
+ }else cr=`<span class="pill">${ui.m==='all'?'Celé období':esc(mname(ui.m||defM()))}</span><span>${l.length} ${plat(l.length)}</span>`;
  $('#crumb').innerHTML=cr;
  const left=k.inc-k.out-k.sav,rate=k.inc>0?Math.round((left+k.sav)/k.inc*100):null;
  const endLab=ui.m==='all'?'dnes':(()=>{const[y,m]=ui.m.split('-').map(Number);const ld=new Date(y,m,0).getDate();return ui.m===today().slice(0,7)?'dnes':ld+'. '+m+'.'})();
@@ -684,7 +720,7 @@ function renderInfo(){
   `<div class="k"><span>${prof==='f'?'Hospodářský výsledek':'Zbývá z příjmů'}</span><b>${esc(kc(left))}</b><small>${rate==null?'zatím bez příjmů':prof==='f'?'příjmy − výdaje · marže '+rate+' %':'odloženo '+rate+' % příjmů (spoření + zbytek)'}</small></div>`,
   `<div class="k"><span>Zůstatek na účtu</span><b>${S.open==null?'—':esc(kc(k.bal))}</b><small>${S.open==null?'zadej počáteční zůstatek v Kategoriích':'k '+esc(endLab)}</small></div>`,
   `<button type="button" class="k" data-go="un"><span>Kontrolky</span><b class="${alarm?'warn':'pos'}">${alarm}</b><small>${k.un} ${k.un===1?'nezatříděná':'nezatříděných'}${k.over.length?' · přetaženo: '+esc(k.over.map(c=>c.n).join(', ')):''}</small></button>`
- ].join('');
+ ].filter((_,i)=>prof!=='o'||i>3).join('');
  const svx=false?[['sporeni','Spoření',sav().length?tis(svCalc().tot):'']]:[];
  const pzx=prof==='o'?[['pausal','Paušální daň',(()=>{const r=pzCalc();return hasPzCat()?Math.round(r.pct)+' %':''})()]]:[];
  const P=[['platby','Platby',filtered().length],['rozpocty','Rozpočty',''],['vyvoj','Vývoj po měsících',months().length||''],['kategorie','Kategorie a pravidla',S.rules.length?S.rules.length+' pravidel':''],...svx,...pzx,['import','Import výpisu',''],['zaloha','Záloha','']];
