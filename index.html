@@ -366,6 +366,9 @@ h3{font-size:13px;font-weight:600;margin:2px 0 8px}
 .nw span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
 .nw b{font-size:22px;font-weight:600}.nw i{font-style:normal;font-size:16px;font-weight:600}.nw .neg{color:var(--neg)}
 @media(max-width:700px){.nw{grid-template-columns:1fr 1fr}.nw>div:first-child{grid-column:1/-1}}
+#prof button,#prof button.on,#tabs button,#tabs button.on{font-weight:600}
+#prof{flex:0 0 auto}
+html{overflow-y:scroll;scrollbar-gutter:stable}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -958,7 +961,7 @@ function render(){
  if(ui.sel&&ui.sel!=='_nez'&&!C[ui.sel])ui.sel=ui.sub=null;
  if(prof!=='o')ui.sv=false;
  renderTabs();renderBanner();renderMap();renderInfo();renderPanel();pend=false;
- $('#mapcard').hidden=ui.sv;$('#crumb').hidden=$('#kpi').hidden=$('#chips').hidden=$('#tabs').hidden=$('#flow').hidden=!!ui.sv;
+ $('#mapcard').hidden=ui.sv;$('#crumb').hidden=$('#kpi').hidden=$('#chips').hidden=$('#flow').hidden=!!ui.sv;$('#tabs').hidden=false;$('#tabs').style.visibility=ui.sv?'hidden':'';
 }
 function softRender(){
  const a=document.activeElement;
