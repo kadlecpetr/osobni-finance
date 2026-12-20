@@ -361,6 +361,11 @@ h3{font-size:13px;font-weight:600;margin:2px 0 8px}
 .ov tfoot td{font-weight:600;border-top:2px solid var(--line)}.ov tfoot .avg td{font-weight:400;color:var(--mut);border-top:0}
 .ov .neg,.tot .neg{color:var(--neg)}
 @media(max-width:700px){.tot{grid-template-columns:1fr 1fr}.ov td,.ov th{padding:8px 6px;font-size:12px}}
+.nw{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.nw>div{border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.nw span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.nw b{font-size:22px;font-weight:600}.nw i{font-style:normal;font-size:16px;font-weight:600}.nw .neg{color:var(--neg)}
+@media(max-width:700px){.nw{grid-template-columns:1fr 1fr}.nw>div:first-child{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -909,15 +914,20 @@ P.rozpocty=()=>{
  }).join('');
  return`<p class="hint">Do políček napiš měsíční limit pro každou kategorii${nm>1?` – u celého období se násobí počtem měsíců (${nm})`:''}. Prázdné políčko = bez limitu.</p><div class="bars">${rows}</div><p class="stats"><span>Celkem utraceno <b>${esc(kc(ts))}</b></span>${tb?`<span>z rozpočtů <b>${esc(kc(tb))}</b></span><span class="${ts>tb?'neg':'pos'}">${ts>tb?'přes limit o '+esc(kc(ts-tb)):'zbývá '+esc(kc(tb-ts))}</span>`:''}</p>`;
 };
+function nwBlock(){
+ if(prof!=='o')return'';
+ const known=S.open!=null,acc=known?S.open+allTx().reduce((a,t)=>a+t.a,0):0,sv=svCalc().tot;
+ return`<div class="nw"><div><span>Net worth</span><b class="${acc+sv<0?'neg':''}">${esc(kc(acc+sv))}</b>${known?'':'<small class="mut">zatím jen spoření – zadej počáteční zůstatek v Kategoriích</small>'}</div><div><span>Na běžném účtu</span><i>${known?esc(kc(acc)):'zadej počáteční zůstatek'}</i></div><div><span>Ve spoření</span><i>${esc(kc(sv))}</i></div></div>`;
+}
 P.vyvoj=()=>{
- const ms=months();if(!ms.length)return'<p class="hint">Zatím tu nejsou žádné platby. Celkový přehled se zobrazí po první platbě.</p>';
+ const ms=months();if(!ms.length)return nwBlock()+'<p class="hint">Zatím tu nejsou žádné platby. Přehled měsíců se zobrazí po první platbě.</p>';
  const n=today().slice(0,7),from=ms[0],to=[ms[ms.length-1],n<START.slice(0,7)?from:n].sort().pop();
  const keys=[];for(let[y,m]=from.split('-').map(Number);;){const k=y+'-'+pad(m);if(k>to)break;keys.push(k);if(++m>12){m=1;y++}}
  const T={i:0,o:0,s:0,n:0},d=keys.map(k=>{let i=0,o=0,sp=0;const l=M[k]||[];for(const t of l){const y=typ(t);if(y==='p')i+=t.a;else if(y==='v')o-=t.a;else if(y==='s')sp-=t.a}T.i+=i;T.o+=o;T.s+=sp;T.n+=l.length;return{k,i,o,sp,n:l.length}});
  const f=v=>v?esc(kc(v)):'<span class="mut">–</span>',z=(a,b,c)=>a-b-c;
  const rows=d.map(x=>`<tr class="mrw" data-m="${x.k}"><td class="b">${esc(mname(x.k))}</td><td class="r num pos">${f(x.i)}</td><td class="r num">${f(x.o)}</td><td class="r num">${f(x.sp)}</td><td class="r num ${z(x.i,x.o,x.sp)<0?'neg':''}">${x.n?esc(kc(z(x.i,x.o,x.sp))):'<span class="mut">–</span>'}</td></tr>`).join('');
  const avg=Math.max(1,keys.filter(k=>(M[k]||[]).length).length);
- return`<div class="tot"><div><span>Příjmy celkem</span><b class="pos">${esc(kc(T.i))}</b></div><div><span>Výdaje celkem</span><b>${esc(kc(T.o))}</b></div><div><span>Odloženo do spoření</span><b>${esc(kc(T.s))}</b></div><div><span>Zbývá celkem</span><b class="${z(T.i,T.o,T.s)<0?'neg':''}">${esc(kc(z(T.i,T.o,T.s)))}</b></div></div>
+ return nwBlock()+`<div class="tot"><div><span>Příjmy celkem</span><b class="pos">${esc(kc(T.i))}</b></div><div><span>Výdaje celkem</span><b>${esc(kc(T.o))}</b></div><div><span>Odloženo do spoření</span><b>${esc(kc(T.s))}</b></div><div><span>Zbývá celkem</span><b class="${z(T.i,T.o,T.s)<0?'neg':''}">${esc(kc(z(T.i,T.o,T.s)))}</b></div></div>
  <div class="scroll"><table class="ov"><thead><tr><th>Měsíc</th><th class="r">Příjmy</th><th class="r">Výdaje</th><th class="r">Spoření</th><th class="r">Zbývá</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Celkem</td><td class="r num">${esc(kc(T.i))}</td><td class="r num">${esc(kc(T.o))}</td><td class="r num">${esc(kc(T.s))}</td><td class="r num">${esc(kc(z(T.i,T.o,T.s)))}</td></tr><tr class="avg"><td>Průměr za měsíc</td><td class="r num">${esc(kc(T.i/avg))}</td><td class="r num">${esc(kc(T.o/avg))}</td><td class="r num">${esc(kc(T.s/avg))}</td><td class="r num">${esc(kc(z(T.i,T.o,T.s)/avg))}</td></tr></tfoot></table></div>
  <p class="hint">Klik na měsíc ho otevře. Výdaje bez spoření, „Zbývá“ = příjmy − výdaje − spoření.</p>`;
 };
