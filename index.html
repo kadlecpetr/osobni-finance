@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moje finance</title>
+<meta name="claude:search" content="Aplikace na osobní finance: import výpisu z banky v CSV, zatřídění plateb do kategorií a podkategorií a měsíční přehled příjmů, výdajů a spoření. Kategorie se ukazují jako barevné dlaždice v patrech (treemap), pod nimi souhrnná čísla, rozpočty, vývoj po měsících a tabulka plateb. Rozpočtovník, domácí účetnictví, přehled útrat.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef2ff,#0a0d18);--card:light-dark(#fff,#121829);--ink:light-dark(#0b1020,#e7ebf7);--mut:light-dark(#5b6378,#9aa3ba);--line:light-dark(#dfe4f3,#252d45);--soft:light-dark(#f4f6fd,#182038);--co:#1240e0;--co2:light-dark(#1240e0,#8aa5ff);--pos:light-dark(#137a3a,#5fd38a);--neg:light-dark(#c0262d,#ff7a80);--warn:light-dark(#b45f00,#ffb547);--hd:'Space Grotesk',system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--co2);outline-offset:2px}
+.scroll{overflow-x:auto}
+.top{background:var(--co);color:#fff;padding:10px max(16px,3vw);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.top h1{font:600 24px/1.05 var(--hd);margin:0;letter-spacing:-.01em}
+#tabs{display:flex;gap:6px;overflow-x:auto;flex:1 1 300px;scrollbar-width:none}
+#tabs button{flex:none;border:1px solid #ffffff55;background:transparent;color:#fff;border-radius:8px;padding:0 12px;min-height:38px;font-weight:500}
+#tabs button.on{background:#fff;color:var(--co);border-color:#fff}
+#stat{font-size:13px;opacity:.85}
+.top .add{background:#fff;color:var(--co);border:0;border-radius:8px;min-height:40px;padding:0 14px;font-weight:600}
+#banner{background:light-dark(#fff4cc,#3a3010);color:light-dark(#5a4500,#ffe39a);padding:8px max(16px,3vw);font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#banner:empty{display:none}
+#banner button{border:1px solid currentColor;background:transparent;border-radius:8px;padding:4px 10px;font-size:14px}
+main{max-width:1400px;margin:0 auto;padding:16px max(12px,2vw) 48px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(12px,1.6vw,18px)}
+.srch{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+#q{border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:9px 12px;font-size:16px;width:min(380px,100%)}
+.srch small{color:var(--mut);font-size:13px}
+.row{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;margin-top:6px}
+.lab{background:var(--soft);border-radius:8px;padding:6px 8px;font-size:13px;color:var(--mut);line-height:1.25}
+.lab b{display:block;color:var(--ink);font:600 15px/1.3 var(--hd);margin-top:2px}
+.tiles{display:flex;gap:4px}
+.t{flex:1 1 0;min-width:0;border:2px solid transparent;border-radius:9px;padding:7px 9px;text-align:left;color:#12142a;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;transition:opacity .15s,border-color .15s}
+.t .n{font-weight:600;font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t .v{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.t .bd{display:inline-block;font-size:13px;font-weight:600;background:#ffffffb0;border-radius:5px;padding:0 5px;margin-top:3px;white-space:nowrap}
+.t .bd.over{background:#c0262d;color:#fff}
+.t:hover{border-color:#12142a55}
+.t.on{border-color:light-dark(#12142a,#fff);box-shadow:0 0 0 1px light-dark(#12142a,#fff)}
+.tiles.dim .t:not(.on){opacity:.5}
+.r1 .t{height:52px;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px}.t>span:last-child{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:100%}.r2 .t{height:88px}.r3 .t{height:84px}
+.t.nez{background:repeating-linear-gradient(135deg,#e6e9f0 0 10px,#d9dde6 10px 20px)}
+.empty{text-align:center;padding:clamp(24px,5vw,56px) 12px}
+.empty h2{font:600 30px/1.1 var(--hd);margin:0 0 8px}
+.empty p{color:var(--mut);max-width:56ch;margin:0 auto 18px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.b{border:1px solid var(--line);background:var(--card);border-radius:9px;min-height:42px;padding:0 14px;font-weight:500}
+.b.pri{background:var(--co);border-color:var(--co);color:#fff}
+.b.danger{color:var(--neg);border-color:currentColor;background:transparent}
+.b.sm{min-height:36px;padding:0 10px;font-size:14px}
+.crumb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:12px}
+.pill{background:var(--co);color:#fff;border-radius:99px;padding:5px 14px;font-weight:600;border:0;font-size:14px}
+.pill.c{color:#12142a}
+.x{border:0;background:var(--soft);border-radius:99px;padding:5px 12px;font-size:14px}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.k{border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:left;background:var(--card)}
+.k span{font-size:13px;color:var(--mut);display:block}
+.k b{display:block;font:600 clamp(24px,2.6vw,32px)/1.15 var(--hd);margin:4px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.k small{font-size:13px;color:var(--mut)}
+.k.y b{background:#ffd84a;color:#101418;display:inline-block;padding:0 8px;border-radius:6px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.warn{color:var(--warn)}
+button.k:hover{border-color:var(--co2)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;min-height:38px;padding:0 14px;font-size:14px;font-weight:500}
+.chip small{color:var(--mut);font-size:13px;margin-left:4px}
+.chip.on{background:var(--co);border-color:var(--co);color:#fff}.chip.on small{color:#ffffffcc}
+.tools{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;font-size:14px;margin-bottom:8px}
+.tools label{display:flex;gap:6px;align-items:center;min-height:36px}
+.tools input[type=checkbox]{width:18px;height:18px;accent-color:var(--co)}
+.sp{flex:1}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--mut);font-size:13px;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.b{font-weight:600}
+.r{text-align:right}.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+td.mut{color:var(--mut)}
+.cs{border:1px solid transparent;background:transparent;border-radius:7px;padding:5px 6px;max-width:220px;font-size:14px}
+.cs:hover,.cs:focus{border-color:var(--line);background:var(--soft)}
+.cs.un{font-style:italic;color:var(--mut)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.ed{border:0;background:transparent;color:var(--co2);font-size:14px;padding:6px}
+.more{margin-top:10px}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) auto;gap:8px 14px;align-items:center;font-size:14px}
+.trk{height:14px;background:var(--soft);border-radius:7px;overflow:hidden;position:relative}
+.trk i{display:block;height:100%;border-radius:7px}
+.bar input{width:110px;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:6px 8px;font-size:16px;text-align:right}
+.bar .note{font-size:13px;color:var(--mut);grid-column:2/4;margin-top:-6px}
+.mrow{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:6px 14px;align-items:center;font-size:14px;border:0;background:transparent;text-align:left;padding:6px 4px;border-radius:8px;width:100%}
+.mrow:hover{background:var(--soft)}
+.mrow .two{display:grid;gap:3px}
+.leg{display:flex;gap:16px;font-size:13px;color:var(--mut);margin-bottom:8px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:16px}
+.cat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.cat .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cat input[type=text],.f input,.f select,.imp select{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px 9px;font-size:16px}
+.cat .h input[type=text]{flex:1 1 140px;font-weight:600}
+.cat input[type=color]{width:38px;height:38px;border:0;background:none;padding:0}
+.cat select{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px;font-size:14px}
+.sub{display:flex;gap:6px;align-items:center;margin:6px 0 0 18px}
+.sub input[type=text]{flex:1}
+.del{border:0;background:transparent;color:var(--mut);font-size:20px;width:36px;height:36px;border-radius:8px;line-height:1}
+.del:hover{color:var(--neg);background:var(--soft)}
+.f{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.f input{flex:1 1 150px}
+h3{font:600 18px/1.2 var(--hd);margin:4px 0 10px}
+.hint{font-size:13px;color:var(--mut);margin:4px 0 10px}
+.rule{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rule code{background:var(--soft);padding:1px 6px;border-radius:5px}
+.drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:28px 16px;text-align:center;cursor:pointer;background:var(--soft)}
+.drop.ov{border-color:var(--co2)}
+.drop b{font:600 20px/1.2 var(--hd);display:block;margin-bottom:6px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.imp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px;margin:12px 0}
+.imp label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:10px 0}
+textarea{width:100%;min-height:120px;border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:10px;font-size:14px}
+dialog{border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);width:min(520px,calc(100% - 24px));box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0a0d1899}
+dialog form{padding:18px}
+dialog h2{font:600 22px/1.2 var(--hd);margin:0 0 12px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fg label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.fg .w{grid-column:1/-1}
+.fg input,.fg select{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:9px;font-size:16px;color:var(--ink)}
+.acts{display:flex;gap:8px;margin-top:16px;align-items:center}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#0b1020;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;font-size:14px;box-shadow:0 8px 30px #0005;max-width:calc(100% - 24px);z-index:9}
+#toast[hidden]{display:none}
+#toast button{background:#fff;color:#0b1020;border:0;border-radius:7px;padding:4px 10px;font-weight:600}
+.load{padding:30px;text-align:center;color:var(--mut)}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr);gap:4px;margin-top:10px}.lab{display:flex;gap:8px;align-items:baseline;background:none;padding:0}.lab b{margin:0;font-size:14px}.tiles{flex-wrap:wrap}.r2 .t{height:74px;min-width:96px}.r3 .t{height:62px;min-width:84px}.t{padding:5px 7px}.bw{display:none}.k{padding:10px 12px}.fg{grid-template-columns:1fr}.bar{grid-template-columns:1fr auto}.bar .trk{grid-column:1/-1;order:3}.bar .note{grid-column:1/-1;order:4;margin-top:0}.mrow{grid-template-columns:90px minmax(0,1fr)}.mrow .num{grid-column:2}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack tr{border-bottom:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){.t{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <h1>Moje finance</h1>
+  <nav id="tabs" aria-label="Období"></nav>
+  <span id="stat">Načítám…</span>
+  <button class="add" id="b-add" type="button">+ Platba</button>
+</header>
+<div id="banner"></div>
+<main>
+  <section class="card" aria-label="Kam šly peníze">
+    <div class="srch">
+      <input id="q" type="search" placeholder="Hledat platbu nebo kategorii a Enter…" autocomplete="off" aria-label="Hledat">
+      <small>Klik na dlaždici ukáže dole její platby.</small>
+    </div>
+    <div id="map"><div class="load">Načítám tvoje data…</div></div>
+  </section>
+  <section class="card" aria-label="Přehled">
+    <div class="crumb" id="crumb"></div>
+    <div class="kp" id="kpi"></div>
+    <div class="chips" id="chips" role="tablist"></div>
+    <div id="panel"></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form id="txf">
+    <h2 id="dlg-h">Nová platba</h2>
+    <div class="fg">
+      <label>Datum<input type="date" id="f-d" required></label>
+      <label>Směr<select id="f-s"><option value="-1">Výdaj</option><option value="1">Příjem</option></select></label>
+      <label>Částka v Kč<input type="number" id="f-a" step="0.01" min="0.01" inputmode="decimal" required></label>
+      <label>Kategorie<select id="f-c"></select></label>
+      <label class="w">Protistrana<input type="text" id="f-p" maxlength="120" required></label>
+      <label class="w">Zpráva<input type="text" id="f-m" maxlength="200"></label>
+    </div>
+    <div class="acts">
+      <button type="button" class="b danger" id="f-del">Smazat</button>
+      <span class="sp"></span>
+      <button type="button" class="b" id="f-x">Zrušit</button>
+      <button type="submit" class="b pri">Uložit</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" hidden role="status"><span id="toast-t"></span><button type="button" id="toast-u">Zpět</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MES=['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'];
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const kc=n=>(n<0?'−':'')+Math.abs(Math.round(n)).toLocaleString('cs-CZ')+'\u00a0Kč';
+const kcs=n=>(n>0?'+':'')+kc(n);
+const kc2=n=>(n>0?'+':n<0?'−':'')+Math.abs(n).toLocaleString('cs-CZ',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+'\u00a0Kč';
+const tis=n=>{n=Math.abs(n);return n>=1e6?(n/1e6).toLocaleString('cs-CZ',{maximumFractionDigits:1})+'\u00a0mil.':n>=1e3?(n/1e3).toLocaleString('cs-CZ',{maximumFractionDigits:n<1e4?1:0})+'\u00a0tis.':Math.round(n)+'\u00a0Kč'};
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const plat=n=>n===1?'platba':n>=2&&n<=4?'platby':'plateb';
+const mname=k=>cap(MES[+k.slice(5,7)-1])+' '+k.slice(0,4);
+const dlab=d=>(+d.slice(8,10))+'. '+(+d.slice(5,7))+'.'+(ui.m==='all'?' '+d.slice(2,4):'');
+
+/* ---------- výchozí kategorie ---------- */
+const DEF=[
+ ['byd','Bydlení','#8f86e0','v',[['naj','Nájem a hypotéka'],['ene','Energie'],['net','Internet a telefon'],['dom','Domácnost']]],
+ ['jid','Jídlo','#d99be8','v',[['pot','Potraviny'],['res','Restaurace a kavárny']]],
+ ['dop','Doprava','#9db0ee','v',[['pal','Palivo'],['mhd','MHD a vlak'],['aut','Auto']]],
+ ['zdr','Zdraví a péče','#9fe6c0','v',[['lek','Lékárna a lékař'],['spo','Sport'],['dro','Drogerie']]],
+ ['vol','Volný čas','#d4ee9c','v',[['zab','Zábava a kultura'],['ces','Cestování'],['pre','Předplatné']]],
+ ['nak','Nákupy','#f5c79c','v',[['obl','Oblečení'],['ele','Elektronika'],['dar','Dárky']]],
+ ['fin','Pojištění a poplatky','#f2a7b6','v',[['poj','Pojištění'],['pop','Bankovní poplatky']]],
+ ['ost','Ostatní výdaje','#cdd3de','v',[]],
+ ['spr','Spoření a investice','#86d6ea','s',[]],
+ ['pri','Příjmy','#8fdc9f','p',[['mzd','Mzda'],['opr','Ostatní příjmy']]],
+ ['pvd','Převody mezi mými účty','#e3e6ee','x',[]]
+];
+const TYP={v:'Výdaj',s:'Spoření',p:'Příjem',x:'Převod (nepočítá se)'};
+const buildDef=()=>DEF.flatMap(([id,n,col,t,ss])=>[{id,n,col,t,b:0},...ss.map(([k,sn])=>({id:id+'-'+k,n:sn,par:id}))]);
+const defS=()=>({cats:buildDef(),rules:[],open:null});
+
+/* ---------- stav ---------- */
+let S=defS(),M={},R={S:defS(),M:{}};
+let C={};
+let ui={m:null,sel:null,sub:null,panel:'platby',q:'',un:false,lim:150,learn:true};
+let mode='load',demo=false,db=null,base='',loaded=false,imp=null,undo=[],pend=false;
+const LS='moje-finance-v1';
+
+const reidx=()=>{C={};S.cats.forEach(c=>C[c.id]=c)};
+const cid=t=>t.c&&C[t.c]?t.c:null;
+const topOf=id=>{const c=C[id];return c?(c.par?C[c.par]||null:c):null};
+const typ=t=>{const c=cid(t)&&topOf(t.c);return c?c.t:(t.a>0?'p':'v')};
+const isOut=t=>{const y=typ(t);return y==='v'||y==='s'};
+const tops=()=>S.cats.filter(c=>!c.par);
+const subsOf=id=>S.cats.filter(c=>c.par===id);
+const catName=id=>{const c=C[id];if(!c)return'';const p=c.par&&C[c.par];return p?p.n+' › '+c.n:c.n};
+const months=()=>Object.keys(M).filter(k=>M[k]&&M[k].length).sort();
+const per=()=>ui.m==='all'?months().flatMap(k=>M[k]):(M[ui.m]||[]);
+const nMon=()=>ui.m==='all'?Math.max(1,months().length):1;
+const allTx=()=>Object.values(M).flat();
+
+/* ---------- pravidla ---------- */
+function ruleCat(t){
+ const s=norm(t.p+' '+t.m);let best=null;
+ for(const r of S.rules)if(r.k&&s.includes(r.k)&&C[r.c]&&(!best||r.k.length>best.k.length))best=r;
+ return best?best.c:null;
+}
+
+/* ---------- ukládání ---------- */
+const q={};
+function bodyOf(id){
+ if(id==='settings')return{cats:S.cats,rules:S.rules,open:S.open,v:1};
+ const k=id.slice(2);return M[k]&&M[k].length?{tx:M[k]}:null;
+}
+function setStat(t){$('#stat').textContent=t}
+async function save(id){
+ if(demo)return;
+ if(mode==='local'){try{localStorage.setItem(LS,JSON.stringify({S,M}));setStat('Uloženo v tomto prohlížeči')}catch{setStat('Nelze uložit')}return}
+ if(mode!=='db')return;
+ if(q[id]){q[id].again=true;return}
+ q[id]={again:false};setStat('Ukládám…');
+ try{
+  do{q[id].again=false;const b=bodyOf(id),ref=db.doc(base+'/'+id);if(b)await ref.set(clone(b));else await ref.delete()}while(q[id].again);
+  if(!Object.keys(q).some(k=>k!==id))setStat('Uloženo');
+ }catch(e){console.error(e);setStat(e&&e.code==='quota_exceeded'?'Úložiště je plné – neuloženo':'Neuloženo – zkus to znovu')}
+ finally{delete q[id]}
+}
+function persist(ch){
+ if(ch.s!==undefined)save('settings');
+ for(const k in ch.m)save('m-'+k);
+}
+function commit(fn,label){
+ const pS=JSON.stringify(S),pM={};for(const k in M)pM[k]=JSON.stringify(M[k]);
+ fn();
+ const ch={m:{}};let any=false;
+ if(JSON.stringify(S)!==pS){ch.s=pS;any=true}
+ for(const k of new Set([...Object.keys(pM),...Object.keys(M)])){const now=M[k]?JSON.stringify(M[k]):undefined;if(now!==pM[k]){ch.m[k]=pM[k];any=true}}
+ reidx();
+ if(any){undo.push(ch);if(undo.length>40)undo.shift();persist(ch)}
+ render();
+ if(label&&label!=='_'&&any)toast(label,true);
+}
+function doUndo(){
+ const ch=undo.pop();if(!ch)return;
+ if(ch.s!==undefined)S=JSON.parse(ch.s);
+ for(const k in ch.m){if(ch.m[k]===undefined)delete M[k];else M[k]=JSON.parse(ch.m[k])}
+ reidx();persist(ch);render();toast('Vráceno zpět',false);
+}
+let tt;
+function toast(t,u){$('#toast-t').textContent=t;$('#toast-u').hidden=!u;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,6500)}
+
+/* ---------- ukázková data ---------- */
+function sample(){
+ let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ const pick=a=>a[Math.floor(rnd()*a.length)],rr=(a,b)=>Math.round(a+rnd()*(b-a));
+ const now=new Date(),out={};
+ for(let i=2;i>=0;i--){
+  const dt=new Date(now.getFullYear(),now.getMonth()-i,1),y=dt.getFullYear(),mo=dt.getMonth();
+  const k=y+'-'+pad(mo+1),last=i?new Date(y,mo+1,0).getDate():now.getDate();
+  const add=(day,a,p,c,m='')=>{if(day<=last)(out[k]||(out[k]=[])).push({i:uid(),d:k+'-'+pad(day),a,p,m,c})};
+  const any=()=>rr(1,last);
+  add(10,58400,'ACME Systems s.r.o.','pri-mzd','Mzda');
+  add(15,-16800,'Bytové družstvo Lipová','byd-naj','Nájem');
+  add(20,-1950,'ČEZ Prodej','byd-ene','Záloha elektřina');
+  add(12,-649,'T-Mobile','byd-net','Tarif');
+  add(5,-259,'Netflix','vol-pre');add(7,-199,'Spotify','vol-pre');
+  add(25,-1240,'Kooperativa','fin-poj','Pojištění domácnosti');
+  add(11,-6000,'Spořicí účet','spr','Měsíční spoření');
+  add(3,-1290,'Form Factory','zdr-spo','Permanentka');
+  add(2,-550,'PID Lítačka','dop-mhd','Měsíční jízdenka');
+  add(28,-39,'Poplatek za vedení účtu','fin-pop');
+  for(let n=rr(9,12);n--;)add(any(),-rr(180,1900),pick(['Albert','Lidl','Billa','Rohlik.cz','Penny Market','Kaufland']),'jid-pot');
+  for(let n=rr(4,7);n--;)add(any(),-rr(110,950),pick(['Bistro Na Rohu','Costa Coffee','Wolt','Lokál Dlouhá','Pizzerie Grande']),'jid-res');
+  for(let n=2;n--;)add(any(),-rr(1100,1900),pick(['Shell','OMV','MOL']),'dop-pal');
+  add(any(),-rr(119,420),'České dráhy','dop-mhd');
+  add(any(),-rr(150,700),'Dr.Max','zdr-lek');add(any(),-rr(120,600),'dm drogerie','zdr-dro');
+  add(any(),-rr(220,1300),pick(['Cinema City','Ticketportal','Kino Aero']),'vol-zab');
+  if(rnd()<.8)add(any(),-rr(600,2800),pick(['Zara','H&M','Decathlon']),'nak-obl');
+  if(rnd()<.6)add(any(),-rr(400,4500),'Alza.cz','nak-ele');
+  for(let n=rr(2,4);n--;)add(any(),-rr(80,1400),pick(['702702322/0800','2900123456/2010','SumUp *Trh Náplavka','Platba kartou 4521']),null,pick(['','Platba','Za lístky']));
+  if(i===0)for(let n=4;n--;)add(any(),-rr(500,3200),pick(['Alza.cz','Knihkupectví Dobrovský','Hračky Bambule','Muji']),'nak-dar','Vánoce');
+  if(i===1)add(14,1200,'ČEZ Prodej',null,'Vrácení přeplatku');
+  if(i===2){add(9,-4890,'RegioJet','vol-ces','Víkend Vídeň');add(9,-6230,'Booking.com','vol-ces','Hotel');}
+ }
+ const s=defS();
+ const B={byd:21000,jid:9000,dop:3500,zdr:2500,vol:3000,nak:4000,fin:1500,spr:6000};
+ s.cats.forEach(c=>{if(B[c.id])c.b=B[c.id]});
+ s.rules=[['albert','jid-pot'],['lidl','jid-pot'],['billa','jid-pot'],['shell','dop-pal'],['netflix','vol-pre'],['spotify','vol-pre'],['dr.max','zdr-lek']].map(([k,c])=>({k,c}));
+ s.open=38400;
+ return{S:s,M:out};
+}
+function startDemo(){const d=sample();demo=true;S=d.S;M=d.M;undo=[];reidx();ui.m=months().slice(-1)[0];ui.sel=ui.sub=null;ui.panel='platby';render()}
+function endDemo(){demo=false;S=clone(R.S);M=clone(R.M);undo=[];reidx();ui.m=months().slice(-1)[0]||today().slice(0,7);ui.sel=ui.sub=null;render()}
+
+/* ---------- výpočty ---------- */
+function agg(list){
+ const top={},sub={};let tot=0,n=0;
+ for(const t of list){
+  if(!isOut(t))continue;
+  const v=-t.a,c=cid(t),tp=c?topOf(c):null,tid=tp?tp.id:'_nez';
+  const sid=c&&C[c].par?c:tid+'~';
+  tot+=v;n++;
+  (top[tid]||(top[tid]={v:0,n:0})).v+=v;top[tid].n++;
+  (sub[sid]||(sub[sid]={v:0,n:0,p:tid})).v+=v;sub[sid].n++;
+ }
+ return{tot,n,top,sub};
+}
+function match(t){
+ const c=cid(t);
+ if(ui.sub){
+  if(ui.sub.endsWith('~')){const p=ui.sub.slice(0,-1);return p==='_nez'?!c&&isOut(t):c===p}
+  return c===ui.sub;
+ }
+ if(ui.sel){
+  if(ui.sel==='_nez')return!c&&isOut(t);
+  const tp=c&&topOf(c);return!!tp&&tp.id===ui.sel;
+ }
+ return true;
+}
+function filtered(){
+ const qq=norm(ui.q);
+ return per().filter(t=>match(t)&&(!ui.un||!cid(t))&&(!qq||norm(t.p+' '+t.m+' '+catName(cid(t))).includes(qq))).sort((x,y)=>y.d.localeCompare(x.d)||x.a-y.a);
+}
+function kpis(){
+ const l=per();let inc=0,out=0,sav=0,ni=0,no=0,ns=0,un=0;
+ for(const t of l){const y=typ(t);if(!cid(t))un++;if(y==='p'){inc+=t.a;ni++}else if(y==='v'){out-=t.a;no++}else if(y==='s'){sav-=t.a;ns++}}
+ const end=ui.m==='all'?'9999-99':ui.m;
+ const bal=(S.open||0)+allTx().filter(t=>t.d.slice(0,7)<=end).reduce((s,t)=>s+t.a,0);
+ const a=agg(l),over=tops().filter(c=>c.b>0&&(a.top[c.id]?.v||0)>c.b*nMon());
+ return{inc,out,sav,ni,no,ns,un,bal,over};
+}
+
+/* ---------- vykreslení ---------- */
+const nameOf=id=>id==='_nez'?'Nezatříděno':C[id]?C[id].n:'?';
+function tile(attr,id,name,col,v,n,on,extra=''){
+ const nez=id==='_nez'||id==='_nez~';
+ return`<button type="button" class="t${nez?' nez':''}${on?' on':''}" ${attr}="${esc(id)}" style="flex-grow:${Math.max(v,0)+0.0001};${nez?'':'background:'+esc(col)}" title="${esc(name)} · ${esc(kc(v))} · ${n}×"><span class="n">${esc(name)}</span><span><span class="v">${esc(tis(v))} · ${n}×</span>${extra}</span></button>`;
+}
+function renderMap(){
+ const el=$('#map');
+ if(mode==='load'&&!demo){el.innerHTML='<div class="load">Načítám tvoje data…</div>';return}
+ if(!months().length){
+  el.innerHTML=`<div class="empty"><h2>Začni výpisem z banky</h2><p>Stáhni si z internetového bankovnictví pohyby na účtu jako CSV a nahraj je sem. Platby se rozdělí do kategorií a uvidíš, kam ti každý měsíc odchází peníze.</p><div class="btns"><button class="b pri" data-go="import" type="button">Importovat výpis</button><button class="b" data-go="new" type="button">Přidat platbu ručně</button>${mode==='db'?'<button class="b" data-go="demo" type="button">Prohlédnout ukázku</button>':''}</div></div>`;
+  return;
+ }
+ const a=agg(per());
+ if(!a.n){el.innerHTML=`<div class="empty"><h2>V tomhle období zatím nejsou žádné výdaje</h2><p>Vyber jiný měsíc nahoře nebo přidej platbu.</p></div>`;return}
+ const t2=Object.keys(a.top).sort((x,y)=>a.top[y].v-a.top[x].v);
+ const per1=ui.m==='all'?'za celé období':'za '+MES[+ui.m.slice(5,7)-1];
+ let h=`<div class="row r1"><div class="lab">Celkem<b>${esc(tis(a.tot))}</b></div><div class="tiles">${tile('data-all','all','Kam šly peníze '+per1,'#a9b4f5',a.tot,a.n,!ui.sel)}</div></div>`;
+ h+=`<div class="row r2"><div class="lab">Kategorie<b>${t2.length}</b></div><div class="tiles${ui.sel?' dim':''}">${t2.map(id=>{
+  const c=C[id],x=a.top[id];let bd='';
+  if(c&&c.b>0){const pc=Math.round(x.v/(c.b*nMon())*100);bd=`<span class="bd${pc>100?' over':''}">${pc}&nbsp;%<span class="bw"> rozpočtu</span></span>`}
+  return tile('data-top',id,nameOf(id),c?c.col:'',x.v,x.n,ui.sel===id,bd);
+ }).join('')}</div></div>`;
+ let s3=Object.keys(a.sub).filter(id=>!ui.sel||a.sub[id].p===ui.sel);
+ s3.sort((x,y)=>(t2.indexOf(a.sub[x].p)-t2.indexOf(a.sub[y].p))||(a.sub[y].v-a.sub[x].v));
+ const s3sum=s3.reduce((s,id)=>s+a.sub[id].v,0);
+ h+=`<div class="row r3"><div class="lab">Podkategorie<b>${esc(tis(s3sum))}</b></div><div class="tiles${ui.sub?' dim':''}">${s3.map(id=>{
+  const x=a.sub[id],p=C[x.p];let nm,col;
+  if(id.endsWith('~')){nm=x.p==='_nez'?'Nezatříděno':(subsOf(x.p).length?nameOf(x.p)+' – jiné':nameOf(x.p))}else nm=C[id].n;
+  col=p?`color-mix(in srgb, ${p.col} 62%, white)`:'';
+  return tile('data-sub',id,nm,col,x.v,x.n,ui.sub===id);
+ }).join('')}</div></div>`;
+ el.innerHTML=h;
+}
+function renderTabs(){
+ const ms=months();if(!ms.length)ms.push(ui.m||today().slice(0,7));
+ const yrs=new Set(ms.map(k=>k.slice(0,4))).size>1;
+ $('#tabs').innerHTML=ms.map(k=>`<button type="button" data-m="${k}" class="${ui.m===k?'on':''}">${esc(cap(MES[+k.slice(5,7)-1])+(yrs?' '+k.slice(2,4):''))}</button>`).join('')+(ms.length>1?`<button type="button" data-m="all" class="${ui.m==='all'?'on':''}">Celé období</button>`:'');
+ const on=$('#tabs .on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function renderBanner(){
+ const b=$('#banner');
+ if(demo)b.innerHTML=`<span>Prohlížíš ukázková data – nic z toho se neukládá.</span><button type="button" data-go="enddemo">${mode==='local'&&!months().length?'Začít s vlastními daty':'Zavřít ukázku'}</button>`;
+ else if(mode==='local')b.innerHTML='<span>Úložiště teď není k dispozici, data se ukládají jen v tomhle prohlížeči.</span>';
+ else b.innerHTML='';
+}
+function renderInfo(){
+ const k=kpis(),l=per();
+ let cr;
+ if(ui.sel){
+  const f=per().filter(match),v=-f.reduce((s,t)=>s+t.a,0),c=C[ui.sel];
+  const sc=ui.sub?(ui.sub.endsWith('~')?'jiné':C[ui.sub]?.n):'';
+  let bud='';if(c&&c.b>0&&!ui.sub){const lim=c.b*nMon();bud=` · rozpočet ${esc(kc(lim))} (${Math.round(v/lim*100)} %)`}
+  cr=`<button type="button" class="pill${c?' c':''}" data-sub-clear="1" style="${c?'background:'+esc(c.col):''}">${esc(nameOf(ui.sel))}</button>${sc?`<span>›</span><span class="pill c" style="background:var(--soft);color:var(--ink)">${esc(sc)}</span>`:''}<span>${esc(kc(v))} · ${f.length} ${plat(f.length)}${bud}</span><button type="button" class="x" data-all="1">× Zrušit výběr</button>`;
+ }else cr=`<span class="pill">${ui.m==='all'?'Celé období':esc(mname(ui.m||today().slice(0,7)))}</span><span>${l.length} ${plat(l.length)} · klik na dlaždici nahoře zúží přehled na jednu kategorii</span>`;
+ $('#crumb').innerHTML=cr;
+ const left=k.inc-k.out-k.sav,rate=k.inc>0?Math.round((left+k.sav)/k.inc*100):null;
+ const endLab=ui.m==='all'?'dnes':(()=>{const[y,m]=ui.m.split('-').map(Number);const ld=new Date(y,m,0).getDate();return ui.m===today().slice(0,7)?'dnes':ld+'. '+m+'.'})();
+ const alarm=k.un+k.over.length;
+ $('#kpi').innerHTML=[
+  `<div class="k"><span>Příjmy</span><b class="pos">${esc(kc(k.inc))}</b><small>${k.ni} ${plat(k.ni)}</small></div>`,
+  `<div class="k"><span>Výdaje</span><b>${esc(kc(k.out))}</b><small>${k.no} ${plat(k.no)}${ui.m!=='all'&&k.out?' · '+esc(kc(k.out/Math.max(1,ui.m===today().slice(0,7)?new Date().getDate():new Date(+ui.m.slice(0,4),+ui.m.slice(5,7),0).getDate())))+' za den':''}</small></div>`,
+  `<div class="k"><span>Spoření a investice</span><b>${esc(kc(k.sav))}</b><small>${k.ns} ${plat(k.ns)}</small></div>`,
+  `<div class="k y"><span>Zbývá z příjmů</span><b>${esc(kc(left))}</b><small>${rate==null?'zatím bez příjmů':'odloženo '+rate+' % příjmů (spoření + zbytek)'}</small></div>`,
+  `<div class="k"><span>Zůstatek na účtu</span><b>${S.open==null?'—':esc(kc(k.bal))}</b><small>${S.open==null?'zadej počáteční zůstatek v Kategoriích':'k '+esc(endLab)}</small></div>`,
+  `<button type="button" class="k" data-go="un"><span>Kontrolky</span><b class="${alarm?'warn':'pos'}">${alarm}</b><small>${k.un} ${k.un===1?'nezatříděná':'nezatříděných'}${k.over.length?' · přetaženo: '+esc(k.over.map(c=>c.n).join(', ')):''}</small></button>`
+ ].join('');
+ const P=[['platby','Platby',filtered().length],['rozpocty','Rozpočty',''],['vyvoj','Vývoj po měsících',months().length||''],['kategorie','Kategorie a pravidla',S.rules.length?S.rules.length+' pravidel':''],['import','Import výpisu',''],['zaloha','Záloha','']];
+ $('#chips').innerHTML=P.map(([id,n,c])=>`<button type="button" role="tab" aria-selected="${ui.panel===id}" class="chip${ui.panel===id?' on':''}" data-p="${id}">${n}${c!==''?`<small>${esc(c)}</small>`:''}</button>`).join('');
+}
+function catOpts(withEmpty=true){
+ return(withEmpty?'<option value="">zatím nezatříděno</option>':'')+tops().map(c=>`<optgroup label="${esc(c.n)}"><option value="${esc(c.id)}">${esc(c.n)}</option>${subsOf(c.id).map(s=>`<option value="${esc(s.id)}">\u2003${esc(s.n)}</option>`).join('')}</optgroup>`).join('');
+}
+const P={};
+P.platby=()=>{
+ const f=filtered(),opts=catOpts(),sh=f.slice(0,ui.lim);
+ const rows=sh.map(t=>{const c=cid(t);return`<tr><td>${esc(dlab(t.d))}</td><td class="b">${esc(t.p)}</td><td><span class="dot" style="background:${esc(c?topOf(c).col:'transparent')}"></span><select class="cs${c?'':' un'}" data-id="${esc(t.i)}" aria-label="Kategorie">${c?opts.replace(`value="${esc(c)}"`,`value="${esc(c)}" selected`):opts}</select></td><td class="r num ${t.a>0?'pos':''}">${esc(kc2(t.a))}</td><td class="mut">${esc(t.m)}</td><td><button type="button" class="ed" data-ed="${esc(t.i)}">Upravit</button></td></tr>`}).join('');
+ return`<div class="tools"><label><input type="checkbox" id="f-un" ${ui.un?'checked':''}> Jen nezatříděné</label><label><input type="checkbox" id="f-learn" ${ui.learn?'checked':''}> Pamatovat si zatřídění podle protistrany</label><span class="sp"></span><button type="button" class="b sm" data-act="rules">Použít pravidla na nezatříděné</button></div>
+ ${f.length?`<div class="scroll"><table class="stack" id="list"><thead><tr><th>Datum</th><th>Protistrana</th><th>Zatřídění</th><th class="r">Částka</th><th>Zpráva</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${f.length>ui.lim?`<button type="button" class="b more" data-act="more">Zobrazit dalších ${Math.min(150,f.length-ui.lim)} z ${f.length-ui.lim}</button>`:''}`:`<p class="hint">Žádné platby neodpovídají výběru.</p>`}`;
+};
+P.rozpocty=()=>{
+ const a=agg(per()),nm=nMon(),list=tops().filter(c=>c.t==='v'||c.t==='s');
+ let tb=0,ts=0;
+ const rows=list.map(c=>{
+  const v=a.top[c.id]?.v||0,lim=(c.b||0)*nm;tb+=lim;ts+=v;
+  const pc=lim?v/lim*100:0,over=lim&&v>lim;
+  return`<div class="bar"><span><span class="dot" style="background:${esc(c.col)}"></span>${esc(c.n)}</span><div class="trk"><i style="width:${Math.min(100,lim?pc:0)}%;background:${over?'var(--neg)':esc(c.col)}"></i></div><input type="number" min="0" step="100" inputmode="numeric" id="bd-${esc(c.id)}" data-bud="${esc(c.id)}" value="${c.b||''}" placeholder="bez limitu" aria-label="Měsíční rozpočet ${esc(c.n)}"><span class="note">${esc(kc(v))} utraceno${lim?` z ${esc(kc(lim))} · `+(over?`<b class="neg">přetaženo o ${esc(kc(v-lim))}</b>`:`zbývá ${esc(kc(lim-v))}`):''}</span></div>`;
+ }).join('');
+ return`<p class="hint">Do políček napiš měsíční limit pro každou kategorii${nm>1?` – u celého období se násobí počtem měsíců (${nm})`:''}. Prázdné políčko = bez limitu.</p><div class="bars">${rows}</div><p class="stats"><span>Celkem utraceno <b>${esc(kc(ts))}</b></span>${tb?`<span>z rozpočtů <b>${esc(kc(tb))}</b></span><span class="${ts>tb?'neg':'pos'}">${ts>tb?'přes limit o '+esc(kc(ts-tb)):'zbývá '+esc(kc(tb-ts))}</span>`:''}</p>`;
+};
+P.vyvoj=()=>{
+ const ms=months();if(!ms.length)return'<p class="hint">Zatím tu nejsou žádné měsíce.</p>';
+ const d=ms.map(k=>{let i=0,o=0;for(const t of M[k]){const y=typ(t);if(y==='p')i+=t.a;else if(y==='v'||y==='s')o-=t.a}return{k,i,o}});
+ const mx=Math.max(1,...d.map(x=>Math.max(x.i,x.o)));
+ return`<div class="leg"><span><span class="dot" style="background:var(--pos)"></span>Příjmy</span><span><span class="dot" style="background:var(--co2)"></span>Výdaje a spoření</span></div>`+d.map(x=>`<button type="button" class="mrow" data-m="${x.k}"><span>${esc(mname(x.k))}</span><span class="two"><span class="trk"><i style="width:${x.i/mx*100}%;background:var(--pos)"></i></span><span class="trk"><i style="width:${Math.max(0,x.o)/mx*100}%;background:var(--co2)"></i></span></span><span class="num ${x.i-x.o>=0?'pos':'neg'}">${esc(kcs(x.i-x.o))}</span></button>`).join('');
+};
+P.kategorie=()=>{
+ const cats=tops().map(c=>`<div class="cat"><div class="h"><input type="color" value="${esc(c.col)}" data-col="${esc(c.id)}" aria-label="Barva"><input type="text" id="cn-${esc(c.id)}" value="${esc(c.n)}" data-ren="${esc(c.id)}" aria-label="Název kategorie"><select data-typ="${esc(c.id)}" aria-label="Typ">${Object.entries(TYP).map(([k,n])=>`<option value="${k}"${c.t===k?' selected':''}>${n}</option>`).join('')}</select><button type="button" class="del" data-delc="${esc(c.id)}" aria-label="Smazat kategorii" title="Smazat kategorii">×</button></div>${subsOf(c.id).map(s=>`<div class="sub"><input type="text" id="cn-${esc(s.id)}" value="${esc(s.n)}" data-ren="${esc(s.id)}" aria-label="Název podkategorie"><button type="button" class="del" data-delc="${esc(s.id)}" aria-label="Smazat podkategorii" title="Smazat podkategorii">×</button></div>`).join('')}<div class="sub"><input type="text" id="ns-${esc(c.id)}" placeholder="Nová podkategorie" aria-label="Nová podkategorie"><button type="button" class="b sm" data-adds="${esc(c.id)}">Přidat</button></div></div>`).join('');
+ const opts=catOpts(false);
+ const rules=S.rules.slice().sort((a,b)=>a.k.localeCompare(b.k)).map(r=>`<div class="rule"><span>obsahuje <code>${esc(r.k)}</code> → ${esc(catName(r.c)||'smazaná kategorie')}</span><span class="sp"></span><button type="button" class="del" data-delr="${esc(r.k)}" aria-label="Smazat pravidlo">×</button></div>`).join('');
+ return`<div class="grid2"><div><h3>Kategorie</h3><p class="hint">Přejmenuj, změň barvu nebo typ. Převody mezi vlastními účty se do příjmů ani výdajů nepočítají.</p><div style="display:grid;gap:10px">${cats}</div><div class="f"><input type="text" id="nc" placeholder="Nová kategorie" aria-label="Nová kategorie"><select id="nc-t" aria-label="Typ nové kategorie">${Object.entries(TYP).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><button type="button" class="b sm pri" data-act="addc">Přidat kategorii</button></div></div>
+ <div><h3>Pravidla</h3><p class="hint">Když protistrana nebo zpráva obsahuje dané slovo, platba se zatřídí sama – při importu i tlačítkem „Použít pravidla“. Pravidla vznikají i sama, když v tabulce zatřídíš platbu.</p>${rules||'<p class="hint">Zatím žádná pravidla.</p>'}<div class="f"><input type="text" id="nr" placeholder="Slovo, např. albert" aria-label="Slovo pravidla"><select id="nr-c" aria-label="Kategorie pravidla">${opts}</select><button type="button" class="b sm pri" data-act="addr">Přidat</button></div>
+ <h3 style="margin-top:22px">Počáteční zůstatek</h3><p class="hint">Kolik bylo na účtu před první platbou v aplikaci. Z toho se počítá zůstatek.</p><div class="f"><input type="number" id="open" step="0.01" inputmode="decimal" value="${S.open??''}" placeholder="např. 25000" aria-label="Počáteční zůstatek"><button type="button" class="b sm" data-act="open">Uložit</button></div></div></div>`;
+};
+P.import=()=>{
+ if(!imp)return`<label class="drop" id="drop"><b>Přetáhni sem výpis z banky</b>nebo klikni a vyber soubor CSV<input type="file" id="file" accept=".csv,.txt,text/csv"></label><p class="hint">V internetovém bankovnictví najdi u pohybů na účtu export do CSV (umí ho většina českých bank). Sloupce s datem, částkou, protistranou a zprávou se rozpoznají samy, jinak je vybereš ručně. Platby, které už v aplikaci jsou, se podruhé nepřidají.</p>`;
+ const H=imp.head,sel=(f,l,opt)=>`<label>${l}<select id="imp-${f}" data-map="${f}"><option value="-1">${opt?'— nepoužít —':'— vyber —'}</option>${H.map((h,i)=>`<option value="${i}"${imp.map[f]===i?' selected':''}>${esc(h||'sloupec '+(i+1))}</option>`).join('')}</select></label>`;
+ const r=impCalc();
+ const pv=r.fresh.slice(0,8).map(t=>`<tr><td>${esc(t.d.split('-').reverse().join('. '))}</td><td class="b">${esc(t.p)}</td><td class="r num ${t.a>0?'pos':''}">${esc(kc2(t.a))}</td><td class="mut">${esc(t.m)}</td><td>${esc(catName(ruleCat(t))||'—')}</td></tr>`).join('');
+ return`<p class="stats"><span>Soubor <b>${esc(imp.name)}</b></span><span>${imp.rows.length} řádků</span></p><div class="imp">${sel('d','Datum')}${sel('a','Částka (nebo příjem)')}${sel('o','Výdaj, je-li zvlášť',1)}${sel('p','Protistrana',1)}${sel('p2','Číslo účtu protistrany',1)}${sel('m','Zpráva',1)}${sel('m2','Poznámka',1)}</div>
+ <p class="stats"><span class="pos"><b>${r.fresh.length}</b> nových plateb</span><span>${r.dup} už v aplikaci je</span>${r.bad?`<span class="warn">${r.bad} řádků nejde přečíst</span>`:''}</p>
+ ${pv?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Protistrana</th><th class="r">Částka</th><th>Zpráva</th><th>Kategorie podle pravidel</th></tr></thead><tbody>${pv}</tbody></table></div>`:''}
+ <div class="f"><button type="button" class="b pri" data-act="doimp"${r.fresh.length?'':' disabled'}>Importovat ${r.fresh.length} ${plat(r.fresh.length)}</button><button type="button" class="b" data-act="noimp">Zrušit</button></div>`;
+};
+P.zaloha=()=>`<div class="grid2"><div><h3>Uložit zálohu</h3><p class="hint">Zkopíruje všechny platby, kategorie a pravidla jako text. Ulož si ho třeba do poznámek.</p><div class="f"><button type="button" class="b pri" data-act="copyjson">Zkopírovat zálohu</button><button type="button" class="b" data-act="copycsv">Zkopírovat platby období jako CSV</button></div><textarea id="out" readonly hidden aria-label="Text ke zkopírování"></textarea></div>
+<div><h3>Obnovit ze zálohy</h3><p class="hint">Vlož text zálohy. Současná data se nahradí.</p><textarea id="inp" placeholder="Sem vlož zálohu…" aria-label="Záloha k obnovení"></textarea><div class="f"><button type="button" class="b" data-act="restore">Obnovit</button><span class="sp"></span><button type="button" class="b danger" data-act="wipe">Smazat všechna data</button></div></div></div>`;
+function renderPanel(){$('#panel').innerHTML=(P[ui.panel]||P.platby)()}
+function render(){
+ if(!ui.m||(ui.m!=='all'&&!M[ui.m]&&months().length))ui.m=months().slice(-1)[0]||today().slice(0,7);
+ if(ui.m==='all'&&months().length<2)ui.m=months().slice(-1)[0]||today().slice(0,7);
+ if(ui.sel&&ui.sel!=='_nez'&&!C[ui.sel])ui.sel=ui.sub=null;
+ renderTabs();renderBanner();renderMap();renderInfo();renderPanel();pend=false;
+}
+function softRender(){
+ const a=document.activeElement;
+ if(a&&a.matches('#panel input:not([type=checkbox]):not([type=file]),#panel textarea,#panel select[data-map]')){pend=true;return}
+ render();
+}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pend)softRender()},0));
+
+/* ---------- import ---------- */
+function parseCSV(txt){
+ txt=txt.replace(/^\ufeff/,'');
+ const head=txt.split(/\r?\n/).slice(0,40).join('\n');
+ const cnt=ch=>head.split(ch).length-1;
+ const del=[';',',','\t'].sort((a,b)=>cnt(b)-cnt(a))[0];
+ const rows=[];let row=[],f='',qu=false;
+ for(let i=0;i<txt.length;i++){const ch=txt[i];
+  if(qu){if(ch==='"'){if(txt[i+1]==='"'){f+='"';i++}else qu=false}else f+=ch}
+  else if(ch==='"')qu=true;
+  else if(ch===del){row.push(f);f=''}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&txt[i+1]==='\n')i++;row.push(f);f='';rows.push(row);row=[]}
+  else f+=ch;
+ }
+ if(f||row.length){row.push(f);rows.push(row)}
+ return rows.map(r=>r.map(s=>s.trim())).filter(r=>r.some(Boolean));
+}
+function parseDate(s){
+ let m=String(s).match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return`${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+ m=String(s).match(/(\d{1,2})[./]\s*(\d{1,2})[./]\s*(\d{2,4})/);
+ if(m){let y=+m[3];if(y<100)y+=2000;if(+m[2]<1||+m[2]>12||+m[1]<1||+m[1]>31)return null;return`${y}-${pad(+m[2])}-${pad(+m[1])}`}
+ return null;
+}
+function parseNum(s){
+ let t=String(s||'').replace(/[\s\u00a0\u202f']/g,'').replace(/(czk|kč|kc|eur|€)/ig,'').replace(/[−–]/g,'-');
+ if(!t)return null;
+ if(t.includes(',')&&t.includes('.'))t=t.lastIndexOf(',')>t.lastIndexOf('.')?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');
+ else t=t.replace(',','.');
+ if(!/^[+-]?\d*\.?\d+$/.test(t))return null;
+ return parseFloat(t);
+}
+function guess(head){
+ const H=head.map(norm),used=new Set();
+ const g=res=>{for(const re of res){const i=H.findIndex((h,j)=>!used.has(j)&&re.test(h));if(i>=0){used.add(i);return i}}return-1};
+ const m={};
+ m.d=g([/^datum$/,/datum (zauctovani|provedeni|transakce|platby|pohybu)/,/^datum/,/^date/,/datum/,/date/]);
+ m.a=g([/^objem/,/^castka$/,/^castka/,/castka/,/amount/,/^suma/,/hodnota/]);
+ m.o=-1;
+ if(m.a<0){m.a=g([/^prijem/,/kredit/,/credit/]);m.o=g([/^vydaj/,/debet/,/debit/])}
+ m.p=g([/nazev protiuctu/,/protistrana/,/nazev obchodnika/,/obchodnik/,/merchant/,/nazev prijemce/,/prijemce/,/counterparty/,/^nazev/]);
+ m.p2=g([/^protiucet/,/cislo protiuctu/,/ucet protistrany/,/protiucet/]);
+ m.m=g([/zprava pro prijemce/,/zprava/,/message/,/popis/,/detail/,/ucel/,/informace/]);
+ m.m2=g([/poznamka/,/note/,/popis/,/detail/]);
+ return m;
+}
+function rowTx(r,mp){
+ const d=parseDate(r[mp.d]||'');
+ let a=mp.a>=0?parseNum(r[mp.a]):null;
+ if(mp.o>=0){const o=parseNum(r[mp.o]);if(o)a=(a||0)-Math.abs(o)}
+ if(!d||a==null||a===0)return null;
+ let p=(mp.p>=0?r[mp.p]:'')||(mp.p2>=0?r[mp.p2]:'')||'';
+ let m=(mp.m>=0?r[mp.m]:'')||(mp.m2>=0?r[mp.m2]:'')||'';
+ if(!p){p=m||'Bez protistrany';m=''}
+ if(m===p)m='';
+ return{i:uid(),d,a:Math.round(a*100)/100,p:p.slice(0,120),m:m.slice(0,200),c:null};
+}
+const tkey=t=>t.d+'|'+t.a+'|'+norm(t.p)+'|'+norm(t.m);
+function impCalc(){
+ const ex={};for(const t of allTx()){const k=tkey(t);ex[k]=(ex[k]||0)+1}
+ const fresh=[];let dup=0,bad=0;
+ if(imp.map.d<0||imp.map.a<0)return{fresh,dup,bad:imp.rows.length};
+ for(const r of imp.rows){const t=rowTx(r,imp.map);if(!t){bad++;continue}const k=tkey(t);if(ex[k]){ex[k]--;dup++}else fresh.push(t)}
+ return{fresh,dup,bad};
+}
+async function readFile(file){
+ if(!file)return;
+ const buf=await file.arrayBuffer();let txt;
+ try{txt=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{txt=new TextDecoder('windows-1250').decode(buf)}
+ const rows=parseCSV(txt);
+ let hi=rows.findIndex((r,i)=>i<40&&r.length>=3&&r.some(c=>/datum|date/i.test(c)));
+ if(hi<0)hi=0;
+ const head=rows[hi]||[];
+ imp={name:file.name,head,rows:rows.slice(hi+1).filter(r=>r.length>=2),map:guess(head)};
+ ui.panel='import';render();
+}
+function doImport(){
+ const r=impCalc();if(!r.fresh.length)return;
+ if(demo)endDemo();
+ const r2=impCalc();
+ let last='';
+ commit(()=>{for(const t of r2.fresh){t.c=ruleCat(t);const k=t.d.slice(0,7);(M[k]||(M[k]=[])).push(t);if(k>last)last=k}},`Naimportováno ${r2.fresh.length} ${plat(r2.fresh.length)}`);
+ imp=null;ui.m=last||ui.m;ui.panel='platby';ui.sel=ui.sub=null;render();
+}
+
+/* ---------- úpravy ---------- */
+const findTx=id=>{for(const k in M){const t=M[k].find(x=>x.i===id);if(t)return t}return null};
+function assign(id,c){
+ const t=findTx(id);if(!t)return;
+ let n=0,lbl;
+ commit(()=>{
+  t.c=c||null;
+  if(c&&ui.learn){
+   const k=norm(t.p);
+   if(k.length>=3){
+    S.rules=S.rules.filter(r=>r.k!==k);S.rules.push({k,c});reidx();
+    for(const x of allTx())if(x!==t&&!cid(x)&&norm(x.p)===k){x.c=c;n++}
+   }
+  }
+  lbl=c?(n?`Zatříděno do „${catName(c)}“ i s dalšími ${n} platbami od ${t.p}`:`Zatříděno do „${catName(c)}“`):'Zatřídění zrušeno';
+ },'_');
+ toast(lbl,true);
+}
+function applyRules(){
+ let n=0;
+ commit(()=>{for(const t of allTx())if(!cid(t)){const c=ruleCat(t);if(c){t.c=c;n++}}},'_');
+ toast(n?`Pravidla zatřídila ${n} ${plat(n)}`:'Pravidla nenašla nic k zatřídění',n>0);
+}
+function delCat(id){
+ const c=C[id];if(!c)return;
+ commit(()=>{
+  const gone=new Set([id,...(c.par?[]:subsOf(id).map(s=>s.id))]);
+  S.cats=S.cats.filter(x=>!gone.has(x.id));
+  S.rules=S.rules.filter(r=>!gone.has(r.c));
+  for(const t of allTx())if(gone.has(t.c))t.c=c.par||null;
+ },`Kategorie „${c.n}“ smazána`);
+}
+function sure(btn,fn){
+ if(btn.dataset.sure){fn();return}
+ btn.dataset.sure=1;const o=btn.textContent;btn.textContent=btn.classList.contains('del')?'Opravdu?':'Opravdu? Klikni znovu';
+ setTimeout(()=>{if(btn.isConnected){delete btn.dataset.sure;btn.textContent=o}},3500);
+}
+async function copy(txt){
+ try{await navigator.clipboard.writeText(txt);toast('Zkopírováno do schránky',false)}
+ catch{const o=$('#out');if(o){o.hidden=false;o.value=txt;o.focus();o.select()}toast('Schránka není dostupná – text je vybraný níž, zkopíruj ho ručně',false)}
+}
+
+/* ---------- dialog platby ---------- */
+let edId=null;
+const dlg=$('#dlg');
+function openTx(id){
+ edId=id;const t=id?findTx(id):null;
+ $('#dlg-h').textContent=t?'Upravit platbu':'Nová platba';
+ $('#f-c').innerHTML=catOpts();
+ $('#f-d').value=t?t.d:today();
+ $('#f-s').value=t&&t.a>0?'1':'-1';
+ $('#f-a').value=t?Math.abs(t.a):'';
+ $('#f-p').value=t?t.p:'';$('#f-m').value=t?t.m:'';
+ $('#f-c').value=t?(cid(t)||''):(ui.sub&&!ui.sub.endsWith('~')?ui.sub:(ui.sel&&ui.sel!=='_nez'?ui.sel:''));
+ $('#f-del').hidden=!t;delete $('#f-del').dataset.sure;$('#f-del').textContent='Smazat';
+ if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+ setTimeout(()=>$(t?'#f-a':'#f-p').focus(),30);
+}
+const closeDlg=()=>{if(dlg.close)dlg.close();else dlg.removeAttribute('open')};
+$('#txf').addEventListener('submit',e=>{
+ e.preventDefault();
+ const d=$('#f-d').value,a=Math.abs(parseFloat($('#f-a').value))*(+$('#f-s').value),p=$('#f-p').value.trim(),m=$('#f-m').value.trim(),c=$('#f-c').value||null;
+ if(!d||!a||!p)return;
+ const wasDemo=demo;
+ commit(()=>{
+  let t=edId?findTx(edId):null;
+  if(t){const ok=t.d.slice(0,7);M[ok]=M[ok].filter(x=>x!==t);if(!M[ok].length)delete M[ok]}
+  t=Object.assign(t||{i:uid()},{d,a:Math.round(a*100)/100,p:p.slice(0,120),m:m.slice(0,200),c:c||(edId?null:ruleCat({p,m}))});
+  (M[d.slice(0,7)]||(M[d.slice(0,7)]=[])).push(t);
+ },edId?'Platba upravena':'Platba přidána'+(wasDemo?' (jen do ukázky)':''));
+ if(!edId){ui.m=d.slice(0,7);render()}
+ closeDlg();
+});
+$('#f-x').addEventListener('click',closeDlg);
+$('#f-del').addEventListener('click',e=>sure(e.currentTarget,()=>{
+ const t=findTx(edId);if(!t)return;
+ commit(()=>{const k=t.d.slice(0,7);M[k]=M[k].filter(x=>x!==t);if(!M[k].length)delete M[k]},'Platba smazána');closeDlg();
+}));
+$('#toast-u').addEventListener('click',()=>{$('#toast').hidden=true;doUndo()});
+
+/* ---------- události ---------- */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,[data-m]');if(!b)return;
+ const d=b.dataset;
+ if(d.m){ui.m=d.m;ui.lim=150;if(ui.panel==='vyvoj')ui.panel='platby';render();return}
+ if(d.all){ui.sel=ui.sub=null;render();return}
+ if(d.top){ui.sel=ui.sel===d.top&&!ui.sub?null:d.top;ui.sub=null;ui.lim=150;ui.panel='platby';render();return}
+ if(d.sub){const p=d.sub.endsWith('~')?d.sub.slice(0,-1):C[d.sub]?.par;if(ui.sub===d.sub){ui.sub=null}else{ui.sub=d.sub;ui.sel=p}ui.lim=150;ui.panel='platby';render();return}
+ if(d.subClear){ui.sub=null;render();return}
+ if(d.p){ui.panel=d.p;render();return}
+ if(d.ed){openTx(d.ed);return}
+ if(d.go){
+  if(d.go==='import'){ui.panel='import';render();$('#panel').scrollIntoView({behavior:'smooth',block:'start'})}
+  else if(d.go==='new')openTx(null);
+  else if(d.go==='demo')startDemo();
+  else if(d.go==='enddemo')endDemo();
+  else if(d.go==='un'){ui.un=!ui.un||ui.panel!=='platby';ui.panel='platby';ui.sel=ui.sub=null;render()}
+  return;
+ }
+ if(d.delc){sure(b,()=>delCat(d.delc));return}
+ if(d.delr){commit(()=>{S.rules=S.rules.filter(r=>r.k!==d.delr)},'Pravidlo smazáno');return}
+ if(d.adds){const i=$('#ns-'+d.adds),n=i.value.trim();if(!n)return i.focus();commit(()=>{S.cats.push({id:d.adds+'-'+uid().slice(0,5),n:n.slice(0,60),par:d.adds})},`Podkategorie „${n}“ přidána`);return}
+ const act=d.act;if(!act)return;
+ if(act==='more'){ui.lim+=150;renderPanel()}
+ else if(act==='rules')applyRules();
+ else if(act==='addc'){const n=$('#nc').value.trim();if(!n)return $('#nc').focus();const cols=['#8f86e0','#d99be8','#9db0ee','#9fe6c0','#d4ee9c','#f5c79c','#f2a7b6','#86d6ea'];commit(()=>{S.cats.push({id:'c'+uid().slice(0,6),n:n.slice(0,60),col:cols[S.cats.length%cols.length],t:$('#nc-t').value,b:0})},`Kategorie „${n}“ přidána`)}
+ else if(act==='addr'){const k=norm($('#nr').value);const c=$('#nr-c').value;if(k.length<2)return $('#nr').focus();commit(()=>{S.rules=S.rules.filter(r=>r.k!==k);S.rules.push({k,c})},'Pravidlo přidáno')}
+ else if(act==='open'){const v=$('#open').value.trim();commit(()=>{S.open=v===''?null:Math.round(parseFloat(v)*100)/100},'Počáteční zůstatek uložen')}
+ else if(act==='doimp')doImport();
+ else if(act==='noimp'){imp=null;renderPanel()}
+ else if(act==='copyjson')copy(JSON.stringify({app:'moje-finance',v:1,S,M}));
+ else if(act==='copycsv'){const l=per().slice().sort((x,y)=>x.d.localeCompare(y.d));const cell=s=>'"'+String(s).replace(/"/g,'""')+'"';copy(['Datum;Protistrana;Částka;Zpráva;Kategorie',...l.map(t=>[t.d,t.p,String(t.a).replace('.',','),t.m,catName(cid(t))].map(cell).join(';'))].join('\n'))}
+ else if(act==='restore'){
+  let o;try{o=JSON.parse($('#inp').value)}catch{toast('Tohle nevypadá jako záloha z této aplikace',false);return}
+  if(!o||!o.S||!Array.isArray(o.S.cats)||typeof o.M!=='object'){toast('Tohle nevypadá jako záloha z této aplikace',false);return}
+  sure(b,()=>{if(demo)endDemo();commit(()=>{S={cats:o.S.cats,rules:o.S.rules||[],open:o.S.open??null};for(const k in M)delete M[k];for(const k in o.M)if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(o.M[k]))M[k]=o.M[k]},'Data obnovena ze zálohy')});
+ }
+ else if(act==='wipe')sure(b,()=>{if(demo){endDemo();return}commit(()=>{for(const k in M)delete M[k];S=defS()},'Všechna data smazána')});
+});
+document.addEventListener('change',e=>{
+ const el=e.target,d=el.dataset;
+ if(el.matches('select.cs'))return assign(d.id,el.value);
+ if(el.id==='f-un'){ui.un=el.checked;render();return}
+ if(el.id==='f-learn'){ui.learn=el.checked;return}
+ if(el.id==='file')return readFile(el.files[0]);
+ if(d.map!==undefined){imp.map[d.map]=+el.value;renderPanel();return}
+ if(d.bud){const v=Math.max(0,Math.round(parseFloat(el.value)||0));commit(()=>{C[d.bud].b=v},'_');return}
+ if(d.ren){const n=el.value.trim();if(!n){el.value=C[d.ren].n;return}commit(()=>{C[d.ren].n=n.slice(0,60)},'_');return}
+ if(d.typ){commit(()=>{C[d.typ].t=el.value},'Typ kategorie změněn');return}
+ if(d.col){commit(()=>{C[d.col].col=el.value},'_');return}
+});
+let qt;
+$('#q').addEventListener('input',e=>{ui.q=e.target.value;ui.lim=150;clearTimeout(qt);qt=setTimeout(()=>{if(ui.panel!=='platby')ui.panel='platby';renderInfo();renderPanel()},120)});
+$('#q').addEventListener('keydown',e=>{
+ if(e.key!=='Enter')return;
+ const qq=norm(ui.q);if(!qq)return;
+ const c=S.cats.find(x=>norm(x.n).startsWith(qq))||S.cats.find(x=>norm(x.n).includes(qq));
+ if(c){ui.sel=c.par||c.id;ui.sub=c.par?c.id:null;ui.q='';e.target.value='';ui.panel='platby';render()}
+});
+document.addEventListener('dragover',e=>{const z=e.target.closest&&e.target.closest('#drop');if(z){e.preventDefault();z.classList.add('ov')}});
+document.addEventListener('dragleave',e=>{const z=e.target.closest&&e.target.closest('#drop');if(z)z.classList.remove('ov')});
+document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('#drop');if(z){e.preventDefault();readFile(e.dataTransfer.files[0])}});
+addEventListener('claude:export',e=>e.detail.setRows('#list',filtered().map(t=>({Datum:t.d,Protistrana:t.p,'Zatřídění':catName(cid(t))||'nezatříděno','Částka':kc2(t.a),'Zpráva':t.m}))));
+
+/* ---------- načtení dat ---------- */
+function useLocal(){
+ mode='local';let d=null;
+ try{d=JSON.parse(localStorage.getItem(LS)||'null')}catch{}
+ if(d&&d.S&&Array.isArray(d.S.cats)){R={S:{cats:d.S.cats,rules:d.S.rules||[],open:d.S.open??null},M:d.M||{}}}
+ if(!demo){S=clone(R.S);M=clone(R.M);reidx()}
+ if(!Object.keys(R.M).length&&!demo){startDemo();setStat('Ukázka');return}
+ setStat('Uloženo v tomto prohlížeči');render();
+}
+function applySnap(snap){
+ let nS=null;const nM={};
+ for(const d of snap.docs){const x=d.data();if(d.id==='settings')nS=x;else if(d.id.startsWith('m-')&&x&&Array.isArray(x.tx))nM[d.id.slice(2)]=clone(x.tx)}
+ const s=nS&&Array.isArray(nS.cats)&&nS.cats.length?{cats:clone(nS.cats),rules:clone(nS.rules||[]),open:nS.open??null}:defS();
+ R={S:s,M:nM};
+ if(demo)return;
+ if(!q.settings)S=clone(s);
+ const keep={};for(const k in M)if(q['m-'+k])keep[k]=M[k];
+ M=Object.assign(clone(nM),keep);
+ for(const id in q)if(id.startsWith('m-')&&!(id.slice(2) in keep))delete M[id.slice(2)];
+ reidx();
+}
+async function boot(){
+ reidx();render();
+ if(!window.claude||!window.claude.use){useLocal();return}
+ const timer=setTimeout(()=>{if(mode==='load')setStat('Načítání trvá déle než obvykle…')},10000);
+ let dbx=null,us=null,id=null;
+ try{[dbx,us]=await Promise.all([claude.use('db'),claude.use('user')]);id=us?await us.id():null}catch(e){console.error(e)}
+ if(!dbx||!id){clearTimeout(timer);useLocal();return}
+ db=dbx;base='data/users/'+id;
+ const t2=setTimeout(()=>{if(!loaded)setStat('Data se zatím nedaří načíst – zkus to za chvíli')},10000);
+ db.collection(base).onSnapshot(snap=>{
+  if(snap.metadata.fromCache&&snap.empty)return;
+  clearTimeout(timer);
+  const first=!loaded;
+  if(!snap.metadata.fromCache){loaded=true;clearTimeout(t2)}
+  mode='db';
+  applySnap(snap);
+  if(first){if(!Object.keys(q).length)setStat(snap.metadata.fromCache?'Načítám…':'Uloženo');if(!months().length&&!demo)ui.panel='import'}
+  else if(!Object.keys(q).length&&!snap.metadata.hasPendingWrites)setStat('Uloženo');
+  if(demo)return;
+  first?render():softRender();
+ },err=>{clearTimeout(timer);clearTimeout(t2);console.error(err);if(mode==='load'){useLocal()}else setStat('Spojení s úložištěm se přerušilo – změny se neuloží')});
+}
+const hot=window.claude&&window.claude.hot;
+hot?.snapshot?.(()=>({m:ui.m,sel:ui.sel,sub:ui.sub,panel:ui.panel,un:ui.un,learn:ui.learn}));
+const start=d=>{if(d&&typeof d==='object')for(const k of['m','sel','sub','panel','un','learn'])if(k in d)ui[k]=d[k];boot()};
+hot&&hot.ready?hot.ready(start):start(hot&&hot.data||{});
+}
+</script>
+</body>
+</html>
