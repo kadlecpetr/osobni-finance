@@ -334,6 +334,15 @@ const dlab=d=>(+d.slice(8,10))+'. '+(+d.slice(5,7))+'.'+(ui.m==='all'?' '+d.slic
 
 /* ---------- výchozí kategorie ---------- */
 const DEF=[
+ ['jid','Jídlo','#d99be8','v',[]],
+ ['spo','Sport','#9fe6c0','v',[]],
+ ['obl','Oblečení','#f5c79c','v',[]],
+ ['ost','Ostatní','#cdd3de','v',[]],
+ ['spr','Spoření a investice','#86d6ea','s',[]],
+ ['pri','Příjmy','#8fdc9f','p',[['mzd','Mzda'],['osv','Příjmy z podnikání (OSVČ)'],['opr','Ostatní příjmy']]],
+ ['pvd','Převody mezi mými účty','#e3e6ee','x',[]]
+];
+const DEFD=[
  ['byd','Bydlení','#8f86e0','v',[['naj','Nájem a hypotéka'],['ene','Energie'],['net','Internet a telefon'],['dom','Domácnost']]],
  ['jid','Jídlo','#d99be8','v',[['pot','Potraviny'],['res','Restaurace a kavárny']]],
  ['dop','Doprava','#9db0ee','v',[['pal','Palivo'],['mhd','MHD a vlak'],['aut','Auto']]],
@@ -514,7 +523,7 @@ function sample(){
   if(i===1)add(14,1200,'ČEZ Prodej',null,'Vrácení přeplatku');
   if(i===2){add(9,-4890,'RegioJet','vol-ces','Víkend Vídeň');add(9,-6230,'Booking.com','vol-ces','Hotel');}
  }
- const s=defS('o');
+ const s={cats:buildDef(DEFD),rules:[],open:null};
  const B={byd:21000,jid:9000,dop:3500,zdr:2500,vol:3000,nak:4000,fin:1500,spr:6000};
  s.cats.forEach(c=>{if(B[c.id])c.b=B[c.id]});
  s.rules=[['albert','jid-pot'],['lidl','jid-pot'],['billa','jid-pot'],['shell','dop-pal'],['netflix','vol-pre'],['spotify','vol-pre'],['dr.max','zdr-lek']].map(([k,c])=>({k,c}));
