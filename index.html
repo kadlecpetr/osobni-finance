@@ -760,7 +760,7 @@ function renderMap(){
  el.innerHTML=h;
 }
 function renderTabs(){
- $('#prof').innerHTML=['o','s','f'].map(p=>{const on=p==='s'?ui.sv:(prof===p&&!ui.sv);return`<button type="button" role="tab" aria-selected="${on}" data-prof="${p}" class="${on?'on':''}">${p==='s'?'Spoření':PN[p]}</button>`}).join('');
+ $('#prof').innerHTML=['o','s','f'].map(p=>{const on=p==='s'?ui.sv:(prof===p&&!ui.sv);return`<button type="button" role="tab" aria-selected="${on}" data-prof="${p}" class="${on?'on':''}">${p==='s'?'Net worth':PN[p]}</button>`}).join('');
  document.body.dataset.prof=prof;
  $('#mpop').hidden=true;
  const c=ui.m||defM(),dis=d=>{if(c==='all')return true;if(String(c).length===4){const y=+c+d;return y<+minM().slice(0,4)||y>+maxM().slice(0,4)}let[y,m]=c.split('-').map(Number);m+=d;if(m<1){m=12;y--}if(m>12){m=1;y++}const k=y+'-'+pad(m);return k<minM()||k>maxM()};
