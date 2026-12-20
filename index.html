@@ -250,6 +250,19 @@ dialog{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}
 .r1 .t{flex:1 0 100%}
 }
 td:first-child{white-space:nowrap}
+
+.pzbar{position:relative;height:20px;background:var(--soft);border-radius:10px;overflow:hidden;margin:6px 0 4px}
+.pzbar i{display:block;height:100%;border-radius:10px 0 0 10px}
+.pzbar u{position:absolute;top:0;bottom:0;width:2px;background:var(--card)}
+.pzl{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-bottom:12px}
+.pzl span{white-space:nowrap}
+.pzc{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--mut);white-space:nowrap}
+.pzc input{width:16px;height:16px;accent-color:var(--co)}
+.pzs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin-top:8px}
+.pzs label{display:grid;gap:4px;font-size:12px;color:var(--mut)}
+.pzs input,.pzy{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px 9px;font-size:16px;color:var(--ink)}
+details.pzd{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+details.pzd summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:34px}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -330,7 +343,7 @@ const DEF=[
  ['fin','Pojištění a poplatky','#f2a7b6','v',[['poj','Pojištění'],['pop','Bankovní poplatky']]],
  ['ost','Ostatní výdaje','#cdd3de','v',[]],
  ['spr','Spoření a investice','#86d6ea','s',[]],
- ['pri','Příjmy','#8fdc9f','p',[['mzd','Mzda'],['opr','Ostatní příjmy']]],
+ ['pri','Příjmy','#8fdc9f','p',[['mzd','Mzda'],['osv','Příjmy z podnikání (OSVČ)'],['opr','Ostatní příjmy']]],
  ['pvd','Převody mezi mými účty','#e3e6ee','x',[]]
 ];
 const TYP={v:'Výdaj',s:'Spoření / rezervy',p:'Příjem',x:'Převod (nepočítá se)'};
@@ -346,7 +359,7 @@ const DEFF=[
  ['ost','Ostatní výdaje','#cdd3de','v',[]],
  ['pvd','Převody s osobním účtem','#e3e6ee','x',[]]
 ];
-const buildDef=(D=DEF)=>D.flatMap(([id,n,col,t,ss])=>[{id,n,col,t,b:0},...ss.map(([k,sn])=>({id:id+'-'+k,n:sn,par:id}))]);
+const buildDef=(D=DEF)=>D.flatMap(([id,n,col,t,ss])=>[{id,n,col,t,b:0},...ss.map(([k,sn])=>({id:id+'-'+k,n:sn,par:id,...(id+'-'+k==='pri-osv'?{pz:true}:{})}))]);
 let prof='o';
 const defS=(p=prof)=>({cats:buildDef(p==='f'?DEFF:DEF),rules:[],open:null});
 
@@ -476,6 +489,7 @@ function sample(){
   const add=(day,a,p,c,m='')=>{if(day<=last)(out[k]||(out[k]=[])).push({i:uid(),d:k+'-'+pad(day),a,p,m,c})};
   const any=()=>rr(1,last);
   add(10,58400,'ACME Systems s.r.o.','pri-mzd','Mzda');
+  add(12,rr(30000,55000),'Klient Novotný s.r.o.','pri-osv','Faktura – konzultace');
   add(15,-16800,'Bytové družstvo Lipová','byd-naj','Nájem');
   add(20,-1950,'ČEZ Prodej','byd-ene','Záloha elektřina');
   add(12,-649,'T-Mobile','byd-net','Tarif');
@@ -615,13 +629,50 @@ function renderInfo(){
   `<div class="k"><span>Zůstatek na účtu</span><b>${S.open==null?'—':esc(kc(k.bal))}</b><small>${S.open==null?'zadej počáteční zůstatek v Kategoriích':'k '+esc(endLab)}</small></div>`,
   `<button type="button" class="k" data-go="un"><span>Kontrolky</span><b class="${alarm?'warn':'pos'}">${alarm}</b><small>${k.un} ${k.un===1?'nezatříděná':'nezatříděných'}${k.over.length?' · přetaženo: '+esc(k.over.map(c=>c.n).join(', ')):''}</small></button>`
  ].join('');
- const P=[['platby','Platby',filtered().length],['rozpocty','Rozpočty',''],['vyvoj','Vývoj po měsících',months().length||''],['kategorie','Kategorie a pravidla',S.rules.length?S.rules.length+' pravidel':''],['import','Import výpisu',''],['zaloha','Záloha','']];
+ const pzx=prof==='o'?[['pausal','Paušální daň',(()=>{const r=pzCalc();return hasPzCat()?Math.round(r.pct)+' %':''})()]]:[];
+ const P=[['platby','Platby',filtered().length],['rozpocty','Rozpočty',''],['vyvoj','Vývoj po měsících',months().length||''],['kategorie','Kategorie a pravidla',S.rules.length?S.rules.length+' pravidel':''],...pzx,['import','Import výpisu',''],['zaloha','Záloha','']];
  $('#chips').innerHTML=P.map(([id,n,c])=>`<button type="button" role="tab" aria-selected="${ui.panel===id}" class="chip${ui.panel===id?' on':''}" data-p="${id}">${n}${c!==''?`<small>${esc(c)}</small>`:''}</button>`).join('');
 }
 function catOpts(withEmpty=true){
  return(withEmpty?'<option value="">zatím nezatříděno</option>':'')+tops().map(c=>`<optgroup label="${esc(c.n)}"><option value="${esc(c.id)}">${esc(c.n)}</option>${subsOf(c.id).map(s=>`<option value="${esc(s.id)}">\u2003${esc(s.n)}</option>`).join('')}</optgroup>`).join('');
 }
+const PZD=()=>({y:2027,lim:[1000000,1500000,2000000],pay:[9662,16745,27139]});
+const pzs=()=>Object.assign(PZD(),S.pz||{});
+const isPz=t=>{if(t.a<=0)return false;const c=cid(t)&&C[t.c];return!!c&&!!(c.pz||(c.par&&C[c.par]&&C[c.par].pz))};
+function pzCalc(){
+ const z=pzs(),y=String(z.y),mon=Array(12).fill(0);
+ for(const k in M)if(k.startsWith(y))for(const t of M[k])if(isPz(t))mon[+k.slice(5)-1]+=t.a;
+ const sum=mon.reduce((a,b)=>a+b,0),top=z.lim[2],now=new Date(),cy=now.getFullYear();
+ const total=((+y%4===0&&+y%100!==0)||+y%400===0)?366:365;
+ const days=+y<cy?total:+y>cy?0:Math.floor((new Date(cy,now.getMonth(),now.getDate())-new Date(cy,0,0))/864e5);
+ const pace=days>0?sum/days:0,proj=+y<cy?sum:pace*total;
+ let reach=null;
+ if(+y===cy&&pace>0&&sum<top){const d=new Date(cy,now.getMonth(),now.getDate()+Math.ceil((top-sum)/pace));if(d.getFullYear()===cy)reach=d}
+ const band=sum<=z.lim[0]?0:sum<=z.lim[1]?1:sum<=z.lim[2]?2:3;
+ return{z,y,mon,sum,top,pace,proj,reach,band,pct:top?sum/top*100:0,days,total};
+}
+const hasPzCat=()=>S.cats.some(c=>c.pz);
 const P={};
+P.pausal=()=>{
+ const r=pzCalc(),z=r.z,yrs=[...new Set([...Object.keys(M).map(k=>k.slice(0,4)),'2027',String(z.y)])].sort();
+ const col=r.band>=3?'var(--neg)':r.pct>=80?'var(--warn)':'var(--co2)';
+ const bn=['1. pásmo','2. pásmo','3. pásmo'],pos=z.lim.map(l=>l/r.top*100);
+ const left=r.top-r.sum;
+ let msg;
+ if(!hasPzCat())msg=`<p class="hint">Zatím není žádná kategorie příjmů označená jako příjem z podnikání. Označ ji v záložce „Kategorie a pravidla“ zaškrtnutím „do paušálu“, nebo ji přidej tady.</p><button type="button" class="b sm pri" data-act="addpz">Přidat kategorii „Příjmy z podnikání (OSVČ)“</button>`;
+ else if(r.band>=3)msg=`<p class="neg"><b>Limit ${esc(kc(r.top))} je překročený o ${esc(kc(r.sum-r.top))}.</b> Z paušálního režimu vypadneš a bude potřeba podat daňové přiznání.</p>`;
+ else if(r.days===0)msg=`<p class="hint">Rok ${esc(r.y)} ještě nezačal. Příjmy z podnikání se tu budou sčítat od 1. 1. ${esc(r.y)}.</p>`;
+ else if(r.reach)msg=`<p class="${r.pct>=80?'warn':''}">Při tempu ${esc(kc(r.pace*30.4))} měsíčně dosáhneš limitu zhruba <b>${r.reach.getDate()}. ${r.reach.getMonth()+1}. ${r.reach.getFullYear()}</b>. Do limitu zbývá ${esc(kc(left))}.</p>`;
+ else msg=`<p>Při dosavadním tempu vyjdeš na konci roku zhruba na <b>${esc(kc(r.proj))}</b>, limit ${esc(kc(r.top))} nepřekročíš. Zbývá ${esc(kc(left))}.</p>`;
+ const mx=Math.max(1,...r.mon);
+ const rows=r.mon.map((v,i)=>`<div class="mrow" style="grid-template-columns:90px minmax(0,1fr) auto;cursor:default"><span>${esc(cap(MES[i]))}</span><span class="trk"><i style="width:${v/mx*100}%;background:var(--co2)"></i></span><span class="num">${v?esc(kc(v)):'—'}</span></div>`).join('');
+ return`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><label for="pz-y" class="hint" style="margin:0">Rok</label><select id="pz-y" class="pzy" data-pzy="1">${yrs.map(y=>`<option${y===r.y?' selected':''}>${esc(y)}</option>`).join('')}</select><span class="hint" style="margin:0">Počítají se jen příjmy z kategorií označených „do paušálu“ (od 1. 1. do 31. 12.).</span></div>
+ <div class="kp"><div class="k"><span>Příjmy do limitu</span><b>${esc(kc(r.sum))}</b><small>${r.pct.toFixed(1).replace('.',',')} % z ${esc(kc(r.top))}</small></div><div class="k"><span>Zbývá do limitu</span><b class="${left<0?'neg':''}">${esc(kc(Math.max(0,left)))}</b><small>${r.band>=3?'překročeno':r.band<3?'aktuálně '+bn[r.band]:''}</small></div><div class="k"><span>Záloha na měsíc</span><b>${r.band<3?esc(kc(z.pay[r.band])):'—'}</b><small>${r.band<3?'podle '+bn[r.band]:'mimo paušální režim'}</small></div><div class="k"><span>Odhad za celý rok</span><b>${esc(kc(r.proj))}</b><small>podle dosavadního tempu</small></div></div>
+ <div class="pzbar" role="img" aria-label="Příjmy vůči limitu"><i style="width:${Math.min(100,r.pct)}%;background:${col}"></i>${pos.slice(0,2).map(x=>`<u style="left:${x}%"></u>`).join('')}</div>
+ <div class="pzl"><span>0</span><span>${esc(tis(z.lim[0]))} · 1. pásmo</span><span>${esc(tis(z.lim[1]))} · 2. pásmo</span><span>${esc(tis(z.lim[2]))} · 3. pásmo</span></div>
+ ${msg}<h3 style="margin-top:18px">Příjmy po měsících</h3>${rows}
+ <details class="pzd"><summary>Nastavení pásem a záloh</summary><p class="hint">Předvyplněno podle Finanční správy pro rok 2027 (1. pásmo 9 662 Kč, 2. a 3. beze změny). Částky a limity si před použitím ověř u Finanční správy, můžeš je tu upravit. Do 1. a 2. pásma se mohou vejít i vyšší příjmy, když nejméně 75 % příjmů tvoří činnosti s paušálem výdajů 80 % nebo 60 % – v tom případě zvyš limity ručně.</p><div class="pzs">${[0,1,2].map(i=>`<label>Limit příjmů ${i+1}. pásma (Kč)<input type="number" min="0" step="1000" inputmode="numeric" id="pz-l${i}" data-pz="lim${i}" value="${z.lim[i]}"></label>`).join('')}${[0,1,2].map(i=>`<label>Měsíční záloha ${i+1}. pásma (Kč)<input type="number" min="0" step="1" inputmode="numeric" id="pz-p${i}" data-pz="pay${i}" value="${z.pay[i]}"></label>`).join('')}</div></details>`;
+};
 P.platby=()=>{
  const f=filtered(),opts=catOpts(),sh=f.slice(0,ui.lim);
  const rows=sh.map(t=>{const c=cid(t);return`<tr><td>${esc(dlab(t.d))}</td><td class="b">${esc(t.p)}</td><td><span class="dot" style="background:${esc(c?topOf(c).col:'transparent')}"></span><select class="cs${c?'':' un'}" data-id="${esc(t.i)}" aria-label="Kategorie">${c?opts.replace(`value="${esc(c)}"`,`value="${esc(c)}" selected`):opts}</select></td><td class="r num ${t.a>0?'pos':''}">${esc(kc2(t.a))}</td><td class="mut">${esc(t.m)}</td><td><button type="button" class="ed" data-ed="${esc(t.i)}">Upravit</button></td></tr>`}).join('');
@@ -645,7 +696,7 @@ P.vyvoj=()=>{
  return`<div class="leg"><span><span class="dot" style="background:var(--pos)"></span>Příjmy</span><span><span class="dot" style="background:var(--co2)"></span>Výdaje a spoření</span></div>`+d.map(x=>`<button type="button" class="mrow" data-m="${x.k}"><span>${esc(mname(x.k))}</span><span class="two"><span class="trk"><i style="width:${x.i/mx*100}%;background:var(--pos)"></i></span><span class="trk"><i style="width:${Math.max(0,x.o)/mx*100}%;background:var(--co2)"></i></span></span><span class="num ${x.i-x.o>=0?'pos':'neg'}">${esc(kcs(x.i-x.o))}</span></button>`).join('');
 };
 P.kategorie=()=>{
- const cats=tops().map(c=>`<div class="cat"><div class="h"><input type="color" value="${esc(c.col)}" data-col="${esc(c.id)}" aria-label="Barva"><input type="text" id="cn-${esc(c.id)}" value="${esc(c.n)}" data-ren="${esc(c.id)}" aria-label="Název kategorie"><select data-typ="${esc(c.id)}" aria-label="Typ">${Object.entries(TYP).map(([k,n])=>`<option value="${k}"${c.t===k?' selected':''}>${n}</option>`).join('')}</select><button type="button" class="del" data-delc="${esc(c.id)}" aria-label="Smazat kategorii" title="Smazat kategorii">×</button></div>${subsOf(c.id).map(s=>`<div class="sub"><input type="text" id="cn-${esc(s.id)}" value="${esc(s.n)}" data-ren="${esc(s.id)}" aria-label="Název podkategorie"><button type="button" class="del" data-delc="${esc(s.id)}" aria-label="Smazat podkategorii" title="Smazat podkategorii">×</button></div>`).join('')}<div class="sub"><input type="text" id="ns-${esc(c.id)}" placeholder="Nová podkategorie" aria-label="Nová podkategorie"><button type="button" class="b sm" data-adds="${esc(c.id)}">Přidat</button></div></div>`).join('');
+ const cats=tops().map(c=>`<div class="cat"><div class="h"><input type="color" value="${esc(c.col)}" data-col="${esc(c.id)}" aria-label="Barva"><input type="text" id="cn-${esc(c.id)}" value="${esc(c.n)}" data-ren="${esc(c.id)}" aria-label="Název kategorie"><select data-typ="${esc(c.id)}" aria-label="Typ">${Object.entries(TYP).map(([k,n])=>`<option value="${k}"${c.t===k?' selected':''}>${n}</option>`).join('')}</select>${c.t==='p'?`<label class="pzc"><input type="checkbox" data-pzc="${esc(c.id)}"${c.pz?' checked':''}> do paušálu</label>`:''}<button type="button" class="del" data-delc="${esc(c.id)}" aria-label="Smazat kategorii" title="Smazat kategorii">×</button></div>${subsOf(c.id).map(s=>`<div class="sub"><input type="text" id="cn-${esc(s.id)}" value="${esc(s.n)}" data-ren="${esc(s.id)}" aria-label="Název podkategorie">${c.t==='p'?`<label class="pzc"><input type="checkbox" data-pzc="${esc(s.id)}"${s.pz?' checked':''}> do paušálu</label>`:''}<button type="button" class="del" data-delc="${esc(s.id)}" aria-label="Smazat podkategorii" title="Smazat podkategorii">×</button></div>`).join('')}<div class="sub"><input type="text" id="ns-${esc(c.id)}" placeholder="Nová podkategorie" aria-label="Nová podkategorie"><button type="button" class="b sm" data-adds="${esc(c.id)}">Přidat</button></div></div>`).join('');
  const opts=catOpts(false);
  const rules=S.rules.slice().sort((a,b)=>a.k.localeCompare(b.k)).map(r=>`<div class="rule"><span>obsahuje <code>${esc(r.k)}</code> → ${esc(catName(r.c)||'smazaná kategorie')}</span><span class="sp"></span><button type="button" class="del" data-delr="${esc(r.k)}" aria-label="Smazat pravidlo">×</button></div>`).join('');
  return`<div class="grid2"><div><h3>Kategorie</h3><p class="hint">Přejmenuj, změň barvu nebo typ. Převody mezi vlastními účty se do příjmů ani výdajů nepočítají.</p><div style="display:grid;gap:10px">${cats}</div><div class="f"><input type="text" id="nc" placeholder="Nová kategorie" aria-label="Nová kategorie"><select id="nc-t" aria-label="Typ nové kategorie">${Object.entries(TYP).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><button type="button" class="b sm pri" data-act="addc">Přidat kategorii</button></div></div>
@@ -870,6 +921,7 @@ document.addEventListener('click',e=>{
  else if(act==='rules')applyRules();
  else if(act==='addc'){const n=$('#nc').value.trim();if(!n)return $('#nc').focus();const cols=['#8f86e0','#d99be8','#9db0ee','#9fe6c0','#d4ee9c','#f5c79c','#f2a7b6','#86d6ea'];commit(()=>{S.cats.push({id:'c'+uid().slice(0,6),n:n.slice(0,60),col:cols[S.cats.length%cols.length],t:$('#nc-t').value,b:0})},`Kategorie „${n}“ přidána`)}
  else if(act==='addr'){const k=norm($('#nr').value);const c=$('#nr-c').value;if(k.length<2)return $('#nr').focus();commit(()=>{S.rules=S.rules.filter(r=>r.k!==k);S.rules.push({k,c})},'Pravidlo přidáno')}
+ else if(act==='addpz'){commit(()=>{if(!C['pri'])S.cats.push({id:'pri',n:'Příjmy',col:'#8fdc9f',t:'p',b:0});if(!C['pri-osv'])S.cats.push({id:'pri-osv',n:'Příjmy z podnikání (OSVČ)',par:'pri',pz:true});else C['pri-osv'].pz=true;reidx()},'Kategorie přidána a započítává se do paušálu')}
  else if(act==='open'){const v=$('#open').value.trim();commit(()=>{S.open=v===''?null:Math.round(parseFloat(v)*100)/100},'Počáteční zůstatek uložen')}
  else if(act==='doimp')doImport();
  else if(act==='noimp'){imp=null;renderPanel()}
@@ -889,6 +941,9 @@ document.addEventListener('change',e=>{
  if(el.id==='f-learn'){ui.learn=el.checked;return}
  if(el.id==='file')return readFile(el.files[0]);
  if(d.map!==undefined){imp.map[d.map]=+el.value;renderPanel();return}
+ if(d.pzc){commit(()=>{C[d.pzc].pz=el.checked},'_');return}
+ if(d.pzy){commit(()=>{S.pz=Object.assign(pzs(),{y:+el.value})},'_');return}
+ if(d.pz){const m=d.pz.match(/^(lim|pay)(\d)$/),v=Math.max(0,Math.round(parseFloat(el.value)||0));commit(()=>{const z=pzs();z[m[1]][+m[2]]=v;S.pz=z},'_');return}
  if(d.bud){const v=Math.max(0,Math.round(parseFloat(el.value)||0));commit(()=>{C[d.bud].b=v},'_');return}
  if(d.ren){const n=el.value.trim();if(!n){el.value=C[d.ren].n;return}commit(()=>{C[d.ren].n=n.slice(0,60)},'_');return}
  if(d.typ){commit(()=>{C[d.typ].t=el.value},'Typ kategorie změněn');return}
