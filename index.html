@@ -337,6 +337,8 @@ h3{font-size:13px;font-weight:600;margin:2px 0 8px}
  #q{width:min(300px,100%)}
 }
 #tabs{overflow:visible;flex:0 0 auto}
+.top #stat{margin-left:auto}.top .add{margin-left:0}
+@media(max-width:600px){.top #stat{margin-left:0}}
 #tabs .mn{min-height:34px;padding:0 10px}
 #tabs .mnm{min-width:130px}
 #tabs .mn:disabled{opacity:.35;cursor:default}
@@ -510,7 +512,7 @@ const inR=k=>ui.m==='all'||(String(ui.m).length===4&&k.startsWith(ui.m));
 const per=()=>isR()?months().filter(inR).flatMap(k=>M[k]):(M[ui.m]||[]);
 const nMon=()=>isR()?Math.max(1,months().filter(inR).length):1;
 const minM=()=>{const f=months()[0];return f&&f<START.slice(0,7)?f:START.slice(0,7)};
-const maxM=()=>{const l=months().slice(-1)[0]||'',n=today().slice(0,7),m=l>n?l:n;return m<START.slice(0,7)?START.slice(0,7):m};
+const maxM=()=>{const l=months().slice(-1)[0]||'',n=today().slice(0,7),m=l>n?l:n,b=m<START.slice(0,7)?START.slice(0,7):m;const e=b.slice(0,4)+'-12';return e>b?e:b};
 const mLabel=()=>ui.m==='all'?'Celé období':String(ui.m).length===4?'Rok '+ui.m:cap(MES[+ui.m.slice(5,7)-1])+' '+ui.m.slice(0,4);
 let pyr=0;
 function step(dir){
