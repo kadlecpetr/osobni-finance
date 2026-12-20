@@ -316,6 +316,26 @@ h3{font-size:13px;font-weight:600;margin:2px 0 8px}
 .pzl{font-size:10px}
 .tools{font-size:12px}
 @media(max-width:900px){body{font-size:13px}.k b{font-size:20px}td{font-size:13px}.hint{font-size:12px}.sv-in{font-size:16px}}
+@media(min-width:901px){
+ .cat input[type=text],.f input,.f select,.imp select,.pzs input,.pzy,#q,.cat select,.fg input,.fg select,textarea{font-size:12px;padding:5px 8px;border-radius:6px;min-height:30px}
+ .cat{padding:8px 10px;border-radius:10px}
+ .cat .h{gap:6px}
+ .cat .h input[type=text]{font-weight:500}
+ .cat input[type=color]{width:22px;height:22px;min-height:0;padding:0;border-radius:6px}
+ .sub{margin:4px 0 0 28px;gap:6px}
+ .sub input[id^="ns-"]{background:transparent;border:1px dashed var(--line)}
+ .sub input[id^="ns-"]:focus{background:var(--soft)}
+ .del{font-size:15px;width:26px;height:26px}
+ .b,.b.sm{min-height:30px;font-size:12px;padding:0 11px}
+ .pzc{font-size:11px}
+ .pzc input{width:14px;height:14px}
+ .grid2{gap:24px}
+ .cat+.cat{margin-top:0}
+ h3{margin-top:0}
+ .rule{font-size:12px}
+ .f{gap:6px;margin-top:6px}
+ #q{width:min(300px,100%)}
+}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
